@@ -220,8 +220,71 @@ function renderSharedFooter() {
   `;
 }
 
+const BOOT_SHELL_HTML = `
+<style id="zezha-boot-style">
+  #zezha-boot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: #f8fafc;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    gap: 14px;
+  }
+  [data-theme="dark"] #zezha-boot, .dark #zezha-boot {
+    background: #0f172a;
+    color: #f8fafc;
+  }
+  #zezha-boot-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+  }
+  #zezha-boot-bar {
+    width: 140px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(99, 102, 241, 0.18);
+    overflow: hidden;
+    position: relative;
+  }
+  #zezha-boot-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #4f46e5, #7c3aed);
+    animation: zezhaBootSlide 1s ease-in-out infinite;
+  }
+  @keyframes zezhaBootSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(260%); }
+  }
+</style>
+<div id="zezha-boot" aria-label="Loading ZEZHA Tools">
+  <div id="zezha-boot-logo">
+    <img src="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png" alt="ZEZHA Tools" width="28" height="28" style="border-radius:6px;object-fit:contain;" />
+    <span>ZEZHA <span style="color:#4f46e5;">TOOLS</span></span>
+  </div>
+  <div id="zezha-boot-bar"></div>
+</div>
+`.trim();
+
+function injectRouteShell(html, seoFallbackHtml) {
+  return html.replace(
+    '<div id="root"></div>',
+    `<div id="root">${BOOT_SHELL_HTML}</div>\n<noscript>${seoFallbackHtml}</noscript>`
+  );
+}
+
 function renderAppShell(activeSectionId, mainContent) {
-  const sidebarLinks = sections.map(s => {
+  const sidebarLinks = sections.filter(s => s.id !== 'learn-ai').map(s => {
     const isActive = s.id === activeSectionId;
     return `
       <div style="margin-bottom:3px;">
@@ -395,7 +458,7 @@ for (const section of sections) {
       `<script type="application/ld+json" id="tool-structured-data">\n${JSON.stringify(toolSchema, null, 2)}\n</script>`
     );
 
-    html = html.replace('<div id="root"></div>', `<div id="root">${preRenderContent}</div>`);
+    html = injectRouteShell(html, preRenderContent);
 
     const targetDir = path.join(distDir, tool.url.replace(/^\//, ''));
     fs.mkdirSync(targetDir, { recursive: true });
@@ -455,7 +518,7 @@ for (const section of sections) {
     .replace(/<meta name="twitter:title" content=".*?" \/>/i, `<meta name="twitter:title" content="${escapeHtml(title)}" />`)
     .replace(/<meta name="twitter:description" content=".*?" \/>/i, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
 
-  html = html.replace('<div id="root"></div>', `<div id="root">${preRenderContent}</div>`);
+  html = injectRouteShell(html, preRenderContent);
 
   const targetDir = path.join(distDir, section.id);
   fs.mkdirSync(targetDir, { recursive: true });
@@ -521,7 +584,7 @@ for (const page of PORTAL_PAGES) {
     .replace(/<meta name="twitter:title" content=".*?" \/>/i, `<meta name="twitter:title" content="${escapeHtml(page.title)}" />`)
     .replace(/<meta name="twitter:description" content=".*?" \/>/i, `<meta name="twitter:description" content="${escapeHtml(page.description)}" />`);
 
-  html = html.replace('<div id="root"></div>', `<div id="root">${preRendered}</div>`);
+  html = injectRouteShell(html, preRendered);
   const targetDir = path.join(distDir, page.id);
   fs.mkdirSync(targetDir, { recursive: true });
   fs.writeFileSync(path.join(targetDir, 'index.html'), html, 'utf8');
@@ -562,7 +625,7 @@ const homeContent = `
 
 const homePreRender = renderAppShell('home', homeContent);
 
-let homeHtml = template.replace('<div id="root"></div>', `<div id="root">${homePreRender}</div>`);
+let homeHtml = injectRouteShell(template, homePreRender);
 fs.writeFileSync(templatePath, homeHtml, 'utf8');
 
 // Stamp Service Worker cache version with current build timestamp to auto-purge stale assets

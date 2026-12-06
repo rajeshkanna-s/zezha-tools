@@ -37,9 +37,9 @@ const BodyFatCalculatorPage = React.lazy(() => import('./body-fat-calculator/Bod
 const ImageSearchDownloader = React.lazy(() => import('../APIs/getImages'));
 const VideoSearchDownloader = React.lazy(() => import('../APIs/getVideo'));
 
-// Govt Scheme Finder
-import { GovtSchemeFinder } from './govt-schemes/GovtSchemeFinder';
-import { ProductsPage } from './ProductsPage';
+// Govt Scheme Finder & Products (Lazy Loaded — avoids bundling 600KB+ scheme DBs into initial load)
+const GovtSchemeFinder = React.lazy(() => import('./govt-schemes/GovtSchemeFinder').then(m => ({ default: m.GovtSchemeFinder })));
+const ProductsPage = React.lazy(() => import('./ProductsPage').then(m => ({ default: m.ProductsPage })));
 
 // Convertors (Lazy Loaded)
 const ImageToPdf = React.lazy(() => import('./ImageToPdf').then(m => ({ default: m.ImageToPdf })));
@@ -56,39 +56,39 @@ const CropPdf = React.lazy(() => import('./CropPdf').then(m => ({ default: m.Cro
 const DeletePdfPages = React.lazy(() => import('./DeletePdfPages').then(m => ({ default: m.DeletePdfPages })));
 const EditPdf = React.lazy(() => import('./EditPdf').then(m => ({ default: m.EditPdf })));
 
-// Calculators - Kept Sections (Business & Tax, Loans & EMI, Investments, Utilities)
-import { CurrencyCalculator } from './calculators/CurrencyCalculator';
-import { EmiCalculator } from './calculators/EmiCalculator';
-import { DobCalculator } from './calculators/DobCalculator';
-import { FdCalculator } from './calculators/FdCalculator';
-import { FindDayCalculator } from './calculators/FindDayCalculator';
-import { LoanCalculator } from './calculators/LoanCalculator';
-import { LoanCompareCalculator } from './calculators/LoanCompareCalculator';
-import { PercentageCalculator } from './calculators/PercentageCalculator';
-import { OldRegimeTaxCalculator } from './calculators/OldRegimeTaxCalculator';
-import { NewRegimeTaxCalculator } from './calculators/NewRegimeTaxCalculator';
-import { TaxCompareCalculator } from './calculators/TaxCompareCalculator';
-import { RdCalculator } from './calculators/RdCalculator';
-import { SipCalculator } from './calculators/SipCalculator';
-import { PreciousMetalsCalculator } from './calculators/PreciousMetalsCalculator';
-import { TdsCalculator } from './calculators/TdsCalculator';
-import { ValueOfPercentageCalculator } from './calculators/ValueOfPercentageCalculator';
-import { ProfitLossCalculator } from './calculators/ProfitLossCalculator';
-import { RoiCalculator } from './calculators/RoiCalculator';
-import { BreakEvenCalculator } from './calculators/BreakEvenCalculator';
-import { BusinessValuationCalculator } from './calculators/BusinessValuationCalculator';
-import { IncomeTaxEstimator } from './calculators/IncomeTaxEstimator';
-import { GstVatCalculator } from './calculators/GstVatCalculator';
-import { DtiCalculator } from './calculators/DtiCalculator';
-import { LtvCalculator } from './calculators/LtvCalculator';
-import { StandardCalculator } from './calculators/StandardCalculator';
+// Calculators (Lazy Loaded — keeps 1.5MB vendor-charts & calculator chunks out of initial load)
+const CurrencyCalculator = React.lazy(() => import('./calculators/CurrencyCalculator').then(m => ({ default: m.CurrencyCalculator })));
+const EmiCalculator = React.lazy(() => import('./calculators/EmiCalculator').then(m => ({ default: m.EmiCalculator })));
+const DobCalculator = React.lazy(() => import('./calculators/DobCalculator').then(m => ({ default: m.DobCalculator })));
+const FdCalculator = React.lazy(() => import('./calculators/FdCalculator').then(m => ({ default: m.FdCalculator })));
+const FindDayCalculator = React.lazy(() => import('./calculators/FindDayCalculator').then(m => ({ default: m.FindDayCalculator })));
+const LoanCalculator = React.lazy(() => import('./calculators/LoanCalculator').then(m => ({ default: m.LoanCalculator })));
+const LoanCompareCalculator = React.lazy(() => import('./calculators/LoanCompareCalculator').then(m => ({ default: m.LoanCompareCalculator })));
+const PercentageCalculator = React.lazy(() => import('./calculators/PercentageCalculator').then(m => ({ default: m.PercentageCalculator })));
+const OldRegimeTaxCalculator = React.lazy(() => import('./calculators/OldRegimeTaxCalculator').then(m => ({ default: m.OldRegimeTaxCalculator })));
+const NewRegimeTaxCalculator = React.lazy(() => import('./calculators/NewRegimeTaxCalculator').then(m => ({ default: m.NewRegimeTaxCalculator })));
+const TaxCompareCalculator = React.lazy(() => import('./calculators/TaxCompareCalculator').then(m => ({ default: m.TaxCompareCalculator })));
+const RdCalculator = React.lazy(() => import('./calculators/RdCalculator').then(m => ({ default: m.RdCalculator })));
+const SipCalculator = React.lazy(() => import('./calculators/SipCalculator').then(m => ({ default: m.SipCalculator })));
+const PreciousMetalsCalculator = React.lazy(() => import('./calculators/PreciousMetalsCalculator').then(m => ({ default: m.PreciousMetalsCalculator })));
+const TdsCalculator = React.lazy(() => import('./calculators/TdsCalculator').then(m => ({ default: m.TdsCalculator })));
+const ValueOfPercentageCalculator = React.lazy(() => import('./calculators/ValueOfPercentageCalculator').then(m => ({ default: m.ValueOfPercentageCalculator })));
+const ProfitLossCalculator = React.lazy(() => import('./calculators/ProfitLossCalculator').then(m => ({ default: m.ProfitLossCalculator })));
+const RoiCalculator = React.lazy(() => import('./calculators/RoiCalculator').then(m => ({ default: m.RoiCalculator })));
+const BreakEvenCalculator = React.lazy(() => import('./calculators/BreakEvenCalculator').then(m => ({ default: m.BreakEvenCalculator })));
+const BusinessValuationCalculator = React.lazy(() => import('./calculators/BusinessValuationCalculator').then(m => ({ default: m.BusinessValuationCalculator })));
+const IncomeTaxEstimator = React.lazy(() => import('./calculators/IncomeTaxEstimator').then(m => ({ default: m.IncomeTaxEstimator })));
+const GstVatCalculator = React.lazy(() => import('./calculators/GstVatCalculator').then(m => ({ default: m.GstVatCalculator })));
+const DtiCalculator = React.lazy(() => import('./calculators/DtiCalculator').then(m => ({ default: m.DtiCalculator })));
+const LtvCalculator = React.lazy(() => import('./calculators/LtvCalculator').then(m => ({ default: m.LtvCalculator })));
+const StandardCalculator = React.lazy(() => import('./calculators/StandardCalculator').then(m => ({ default: m.StandardCalculator })));
 
-// Global Settings, Profile & Static Portal Pages
-import { GlobalSettings } from './settings/GlobalSettings';
-import { ContactPage } from './pages/ContactPage';
-import { PrivacyCenterPage } from './pages/PrivacyCenterPage';
-import { CareerPage } from './pages/CareerPage';
-import { RecentHistoryPage } from './pages/RecentHistoryPage';
+// Global Settings, Profile & Static Portal Pages (Lazy Loaded)
+const GlobalSettings = React.lazy(() => import('./settings/GlobalSettings').then(m => ({ default: m.GlobalSettings })));
+const ContactPage = React.lazy(() => import('./pages/ContactPage').then(m => ({ default: m.ContactPage })));
+const PrivacyCenterPage = React.lazy(() => import('./pages/PrivacyCenterPage').then(m => ({ default: m.PrivacyCenterPage })));
+const CareerPage = React.lazy(() => import('./pages/CareerPage').then(m => ({ default: m.CareerPage })));
+const RecentHistoryPage = React.lazy(() => import('./pages/RecentHistoryPage').then(m => ({ default: m.RecentHistoryPage })));
 import { recordRecentFile } from '@/services/recentFilesStore';
 import { isChunkLoadError, recoverFromStaleChunk } from '@/utils/chunkRecovery';
 import type { DashboardTool } from './dashboardData';
@@ -786,10 +786,22 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
 
   const renderContent = () => {
     if (activeTool === 'global-settings') {
-      return <GlobalSettings onNavigateSection={handleSelectSection} />;
+      return (
+        <ToolErrorBoundary targetPath="/settings">
+          <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Settings...</div>}>
+            <GlobalSettings onNavigateSection={handleSelectSection} />
+          </Suspense>
+        </ToolErrorBoundary>
+      );
     }
     if (activeTool === 'zezha-talent-career' || activeSection === 'career-tools') {
-      return <CareerPage onNavigateSection={handleSelectSection} onSelectTool={handleSelectTool} />;
+      return (
+        <ToolErrorBoundary targetPath="/career-tools">
+          <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Career...</div>}>
+            <CareerPage onNavigateSection={handleSelectSection} onSelectTool={handleSelectTool} />
+          </Suspense>
+        </ToolErrorBoundary>
+      );
     }
 
     if (activeTool && TOOL_COMPONENTS[activeTool]) {
@@ -845,9 +857,21 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
       case 'get-img-video':
         return <SectionDashboard sectionId="get-img-video" title="Image & Video Downloader" subtitle="Search and download high-resolution assets" tools={GET_IMG_VIDEO_TOOLS} onSelectTool={handleSelectTool} />;
       case 'products':
-        return <ProductsPage />;
+        return (
+          <ToolErrorBoundary targetPath="/products">
+            <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Products...</div>}>
+              <ProductsPage />
+            </Suspense>
+          </ToolErrorBoundary>
+        );
       case 'govt-scheme-finder':
-        return <GovtSchemeFinder />;
+        return (
+          <ToolErrorBoundary targetPath="/govt-scheme-finder">
+            <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Govt Scheme Finder...</div>}>
+              <GovtSchemeFinder />
+            </Suspense>
+          </ToolErrorBoundary>
+        );
       case 'invitation-creator':
         return (
           <div className="flex flex-col h-full">
@@ -937,13 +961,37 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
       case 'unit-converter':
         return (<div className="flex flex-col h-full"><div className="flex-1 overflow-y-auto"><Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Universal Unit Converter...</div>}><UnitConverterPage onBack={() => handleSelectSection('utilities')} /></Suspense></div></div>);
       case 'recent':
-        return <RecentHistoryPage onSelectTool={handleSelectTool} onNavigateSection={handleSelectSection} />;
+        return (
+          <ToolErrorBoundary targetPath="/recent">
+            <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Recent Activity...</div>}>
+              <RecentHistoryPage onSelectTool={handleSelectTool} onNavigateSection={handleSelectSection} />
+            </Suspense>
+          </ToolErrorBoundary>
+        );
       case 'contact':
-        return <ContactPage onNavigateSection={handleSelectSection} />;
+        return (
+          <ToolErrorBoundary targetPath="/contact">
+            <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Contact...</div>}>
+              <ContactPage onNavigateSection={handleSelectSection} />
+            </Suspense>
+          </ToolErrorBoundary>
+        );
       case 'privacy':
-        return <PrivacyCenterPage onNavigateSection={handleSelectSection} />;
+        return (
+          <ToolErrorBoundary targetPath="/privacy">
+            <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Privacy Center...</div>}>
+              <PrivacyCenterPage onNavigateSection={handleSelectSection} />
+            </Suspense>
+          </ToolErrorBoundary>
+        );
       case 'settings':
-        return <GlobalSettings onNavigateSection={handleSelectSection} />;
+        return (
+          <ToolErrorBoundary targetPath="/settings">
+            <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Settings...</div>}>
+              <GlobalSettings onNavigateSection={handleSelectSection} />
+            </Suspense>
+          </ToolErrorBoundary>
+        );
       default:
         return <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />;
     }

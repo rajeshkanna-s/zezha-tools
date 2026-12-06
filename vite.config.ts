@@ -22,33 +22,37 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('pdf-lib') || id.includes('pdfjs-dist') || id.includes('jspdf') || id.includes('html2pdf') || id.includes('html2canvas') || id.includes('mammoth')) {
-              return 'vendor-pdf-docs';
+          const norm = id.replace(/\\/g, '/');
+          if (norm.includes('vite/preload-helper') || norm.includes('commonjsHelpers')) {
+            return 'vendor-react';
+          }
+          if (norm.includes('/node_modules/')) {
+            if (/\/node_modules\/(react|react-dom|scheduler|sonner)\//.test(norm)) {
+              return 'vendor-react';
             }
-            if (id.includes('docx-preview')) {
-              return 'vendor-docx';
-            }
-            if (id.includes('qrcode') || id.includes('jsqr') || id.includes('jsbarcode')) {
-              return 'vendor-qr-barcodes';
-            }
-            if (id.includes('sql-formatter') || id.includes('js-yaml') || id.includes('marked') || id.includes('dompurify') || id.includes('diff') || id.includes('fflate') || id.includes('gifenc') || id.includes('exifr')) {
-              return 'vendor-syntax-data';
-            }
-            if (id.includes('xlsx') || id.includes('papaparse')) {
-              return 'vendor-sheets';
-            }
-            if (id.includes('tesseract.js')) {
-              return 'vendor-tesseract';
-            }
-            if (id.includes('echarts') || id.includes('recharts')) {
-              return 'vendor-charts';
-            }
-            if (id.includes('lucide-react')) {
+            if (/\/node_modules\/lucide-react\//.test(norm)) {
               return 'vendor-icons';
             }
-            if (id.includes('react') || id.includes('react-dom')) {
-              return 'vendor-react';
+            if (/\/node_modules\/(pdf-lib|pdfjs-dist|jspdf|jspdf-autotable|html2pdf\.js|html2canvas|mammoth)\//.test(norm)) {
+              return 'vendor-pdf-docs';
+            }
+            if (/\/node_modules\/docx-preview\//.test(norm)) {
+              return 'vendor-docx';
+            }
+            if (/\/node_modules\/(qrcode|jsqr|jsbarcode)\//.test(norm)) {
+              return 'vendor-qr-barcodes';
+            }
+            if (/\/node_modules\/(sql-formatter|js-yaml|marked|dompurify|diff|fflate|gifenc|exifr)\//.test(norm)) {
+              return 'vendor-syntax-data';
+            }
+            if (/\/node_modules\/(xlsx|papaparse)\//.test(norm)) {
+              return 'vendor-sheets';
+            }
+            if (/\/node_modules\/tesseract\.js\//.test(norm)) {
+              return 'vendor-tesseract';
+            }
+            if (/\/node_modules\/(echarts|recharts|zrender)\//.test(norm)) {
+              return 'vendor-charts';
             }
           }
         }
