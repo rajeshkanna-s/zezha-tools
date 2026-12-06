@@ -1509,14 +1509,14 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                                         e.preventDefault();
                                                         handleToolClick(section.id, item.id);
                                                     }}
-                                                    className={`w-full flex items-center gap-2 pl-4 pr-3 py-[7px] text-[11.5px] text-left transition-all duration-100 relative rounded-r-md no-underline ${isActive
+                                                    className={`w-full flex items-center gap-2 pl-4 pr-3 py-[7px] text-[12px] text-left transition-all duration-100 relative rounded-r-md no-underline ${isActive
                                                         ? 'text-white font-bold bg-gradient-to-r from-primary/90 to-indigo-500/80 shadow-sm shadow-primary/20'
-                                                        : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50/80 font-medium'
+                                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50/80 font-medium'
                                                         } ${isLast ? 'mb-1' : ''}`}
                                                 >
                                                     {/* Horizontal connector line */}
                                                     <span className={`absolute left-0 top-1/2 w-3 h-[2px] ${isActive ? 'bg-primary' : 'bg-slate-200/80'}`} />
-                                                    <Icon size={12} className={`shrink-0 ${isActive ? 'text-white' : (SECTION_COLORS[section.id]?.text || 'text-slate-400')}`} />
+                                                    <Icon size={13} className={`shrink-0 ${isActive ? 'text-white' : (SECTION_COLORS[section.id]?.text || 'text-slate-400')}`} />
                                                     <span className="truncate flex-1">{item.label}</span>
                                                 </a>
                                             );

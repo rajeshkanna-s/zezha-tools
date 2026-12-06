@@ -98,18 +98,18 @@ export const DobCalculator: React.FC = () => {
 
     const statBox = (label: string, value: string, color = '#334155') => (
         <div style={{
-            background: '#f8fafc', borderRadius: 10, padding: '10px 12px',
+            background: '#f8fafc', borderRadius: 12, padding: '0.875rem 1rem',
             textAlign: 'center', border: '1px solid #e2e8f0',
         }}>
-            <p style={{ fontSize: 18, fontWeight: 900, color, letterSpacing: -0.5 }}>{value}</p>
-            <p style={{ fontSize: 9, color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>{label}</p>
+            <p style={{ fontSize: '1.375rem', fontWeight: 900, color, letterSpacing: -0.5 }}>{value}</p>
+            <p style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', marginTop: 2 }}>{label}</p>
         </div>
     );
 
     return (
-        <div className="calc-wrapper" style={{ maxWidth: 520 }}>
+        <div className="calc-wrapper">
             <div className="calc-header">
-                <div className="calc-header-icon" style={{ background: '#fef3c7', color: '#d97706' }}><Calendar size={22} /></div>
+                <div className="calc-header-icon" style={{ background: '#fef3c7', color: '#d97706' }}><Calendar size={24} /></div>
                 <div><h2 className="calc-header-title">DOB / Age Calculator</h2><p className="calc-header-desc">Age • Birthday • Zodiac • Life stats</p></div>
             </div>
 

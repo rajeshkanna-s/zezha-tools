@@ -18,15 +18,18 @@
     <meta name="theme-color" content="#4f46e5" />
     <link rel="canonical" href="https://zezhatools.com" />
 
-    <!-- Prevent theme flash on initial load -->
+    <!-- Prevent theme & text-scale flash on initial load -->
     <script>
       (function() {
         try {
           var raw = localStorage.getItem('riq-app-preferences');
-          var theme = raw ? (JSON.parse(raw).theme || 'light') : 'light';
+          var prefs = raw ? JSON.parse(raw) : {};
+          var theme = prefs.theme || 'light';
           var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
           if (isDark) document.documentElement.classList.add('dark');
+          document.documentElement.setAttribute('data-font-size', prefs.fontSize || 'default');
+          document.documentElement.setAttribute('data-sidebar-density', prefs.sidebarDensity || 'default');
         } catch (e) {}
       })();
     </script>

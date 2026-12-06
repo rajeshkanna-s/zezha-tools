@@ -3,55 +3,61 @@
    ============================================ */
 
 .calc-wrapper {
-  max-width: 480px;
+  max-width: 46rem;
   margin: 0 auto;
-  padding: 0 12px 20px;
+  padding: 1.5rem 1.5rem 2.5rem;
+}
+
+@media (min-width: 769px) {
+  .calc-wrapper:not(.standard-calc-wrap) {
+    max-width: 46rem !important;
+  }
 }
 
 .calc-card {
   background: linear-gradient(135deg, #f0f4f8 0%, #e8eef5 100%);
   border: 1px solid #d8e2ef;
-  border-radius: 12px;
-  padding: 16px 18px;
-  box-shadow: 0 2px 12px rgba(100, 120, 150, 0.08);
+  border-radius: 1rem;
+  padding: 1.5rem 1.75rem;
+  box-shadow: 0 4px 16px rgba(100, 120, 150, 0.08);
 }
 
 .calc-card+.calc-card {
-  margin-top: 10px;
+  margin-top: 1rem;
 }
 
 .calc-title {
   text-align: center;
-  font-size: 16px;
+  font-size: 1.25rem;
   font-weight: 800;
   color: #1a2b4a;
-  margin: 0 0 12px;
+  margin: 0 0 1rem;
   letter-spacing: -0.3px;
 }
 
 .calc-form-group {
-  margin-bottom: 10px;
+  margin-bottom: 0.875rem;
 }
 
 .calc-label {
   display: block;
   text-align: center;
-  font-size: 12px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #334155;
-  margin-bottom: 4px;
+  margin-bottom: 0.375rem;
 }
 
 .calc-input,
 .calc-select {
   width: 100%;
-  padding: 7px 10px;
-  font-size: 13px;
+  padding: 0.6875rem 0.875rem;
+  font-size: 1rem;
   font-weight: 500;
   color: #1e293b;
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
-  border-radius: 6px;
+  border-radius: 0.625rem;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -80,13 +86,13 @@
 }
 
 .calc-result-banner {
-  margin-top: 12px;
-  padding: 10px 12px;
+  margin-top: 1rem;
+  padding: 0.875rem 1rem;
   background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-  border-radius: 8px;
+  border-radius: 0.625rem;
   text-align: center;
   color: #fff;
-  font-size: 14px;
+  font-size: 1.0625rem;
   font-weight: 700;
 }
 
@@ -94,10 +100,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 0.5rem;
   width: 100%;
-  padding: 9px 16px;
-  font-size: 13px;
+  padding: 0.75rem 1.25rem;
+  font-size: 1rem;
   font-weight: 700;
   color: #fff;
   background: linear-gradient(135deg, #059669 0%, #10b981 100%);
@@ -131,10 +137,10 @@
 
 .calc-result-title {
   text-align: center;
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 800;
   color: #1a2b4a;
-  padding: 10px 12px 4px;
+  padding: 0.75rem 1rem 0.375rem;
   margin: 0;
 }
 
@@ -148,8 +154,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
-  font-size: 12px;
+  padding: 0.625rem 1rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: #047857;
   border-top: 1px solid #e2e8f0;
@@ -157,26 +163,26 @@
 
 .calc-result-item span:last-child {
   font-weight: 800;
-  font-size: 13px;
+  font-size: 1rem;
 }
 
 .calc-rates-title {
   text-align: center;
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 800;
   color: #1a2b4a;
-  margin: 0 0 10px;
+  margin: 0 0 0.75rem;
 }
 
 .calc-rates-list {
-  max-height: 260px;
+  max-height: 280px;
   overflow-y: auto;
 }
 
 .calc-rate-item {
   text-align: center;
-  padding: 5px 10px;
-  font-size: 12px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
   color: #334155;
   border-bottom: 1px solid #e8eef5;
 }
@@ -221,15 +227,15 @@
 .calc-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  margin-top: 4px;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  margin-top: 0.25rem;
 }
 
 .calc-header-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.875rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -237,29 +243,29 @@
 }
 
 .calc-header-title {
-  font-size: 18px;
+  font-size: 1.5rem;
   font-weight: 800;
   color: #0f172a;
-  margin: 0 0 1px;
+  margin: 0 0 0.125rem;
   letter-spacing: -0.3px;
 }
 
 .calc-header-desc {
-  font-size: 11px;
+  font-size: 0.9375rem;
   color: #64748b;
   margin: 0;
 }
 
 /* Breakdown table */
 .calc-breakdown-table-wrap {
-  max-height: 260px;
+  max-height: 300px;
   overflow-y: auto;
 }
 
 .calc-breakdown-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 0.875rem;
 }
 
 .calc-breakdown-table thead {
@@ -678,33 +684,33 @@
   }
 
   .calc-header-title {
-    font-size: 16px !important;
+    font-size: 1.25rem !important;
   }
 
   .calc-header-desc {
-    font-size: 11px !important;
+    font-size: 0.875rem !important;
   }
 
   .calc-input,
   .calc-select {
-    padding: 9px 10px !important;
-    font-size: 14px !important;
-    border-radius: 8px !important;
+    padding: 0.625rem 0.75rem !important;
+    font-size: 1rem !important;
+    border-radius: 0.5rem !important;
   }
 
   .calc-btn {
-    padding: 11px 16px !important;
-    font-size: 14px !important;
+    padding: 0.75rem 1rem !important;
+    font-size: 1rem !important;
     min-height: 44px !important;
   }
 
   .calc-result-item {
-    padding: 8px 10px !important;
-    font-size: 12px !important;
+    padding: 0.5rem 0.75rem !important;
+    font-size: 0.875rem !important;
   }
 
   .calc-result-item span:last-child {
-    font-size: 13px !important;
+    font-size: 0.9375rem !important;
   }
 
   /* Override inline 2-column or 3-column input grids to collapse into single column */

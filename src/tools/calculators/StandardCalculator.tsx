@@ -298,7 +298,7 @@ export const StandardCalculator: React.FC = () => {
   };
 
   return (
-    <div className="calc-wrapper transition-all duration-300 py-6" style={{ maxWidth: mode === 'scientific' ? 620 : 400 }}>
+    <div className="calc-wrapper standard-calc-wrap transition-all duration-300 py-6" style={{ maxWidth: mode === 'scientific' ? 680 : 460 }}>
       {/* Header */}
       <div className="calc-header flex items-center justify-between gap-4 mb-5 px-1">
         <div className="flex items-center gap-3">

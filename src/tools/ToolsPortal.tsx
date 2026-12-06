@@ -1036,21 +1036,27 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
                     img.onerror = null;
                     img.src = '/icon.svg';
                   }}
-                  className="w-6 h-6 rounded-md object-contain shrink-0 bg-white/95 p-0.5 ring-1 ring-slate-200/80"
+                  className="w-7 h-7 rounded-lg object-contain shrink-0 bg-white/95 p-0.5 ring-1 ring-slate-200/80 shadow-2xs"
                 />
-                <span className="font-extrabold text-sm text-slate-900 truncate max-w-[185px] sm:max-w-[300px]">
-                  {activeTool
-                    ? (MENU_SECTIONS.flatMap(s => s.items).find(i => i.id === activeTool)?.label || 'Tool')
-                    : activeSection === 'recent'
-                    ? 'Recent'
-                    : activeSection === 'contact'
-                    ? 'Contact'
-                    : activeSection === 'privacy'
-                    ? 'Privacy Center'
-                    : activeSection === 'settings'
-                    ? 'Settings'
-                    : (MENU_SECTIONS.find(s => s.id === activeSection && s.id !== 'home')?.label || 'ZEZHA Tools')}
-                </span>
+                {!activeTool && activeSection === 'home' ? (
+                  <span className="font-display font-black text-[15px] tracking-tight text-slate-900 truncate leading-none">
+                    ZEZHA <span className="text-primary">TOOLS</span>
+                  </span>
+                ) : (
+                  <span className="font-extrabold text-sm text-slate-900 truncate max-w-[185px] sm:max-w-[300px]">
+                    {activeTool
+                      ? (MENU_SECTIONS.flatMap(s => s.items).find(i => i.id === activeTool)?.label || 'Tool')
+                      : activeSection === 'recent'
+                      ? 'Recent'
+                      : activeSection === 'contact'
+                      ? 'Contact'
+                      : activeSection === 'privacy'
+                      ? 'Privacy Center'
+                      : activeSection === 'settings'
+                      ? 'Settings'
+                      : (MENU_SECTIONS.find(s => s.id === activeSection && s.id !== 'home')?.label || 'ZEZHA TOOLS')}
+                  </span>
+                )}
               </a>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -1084,7 +1090,9 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
             onOpenCommandPalette={() => setCmdOpen(true)}
           />
           <div ref={contentRef} className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden tool-container-wrap">
-            {renderContent()}
+            <div className="tool-workspace-scale">
+              {renderContent()}
+            </div>
           </div>
         </div>
         <CommandPalette
