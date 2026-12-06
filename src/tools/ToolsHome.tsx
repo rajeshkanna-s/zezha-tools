@@ -6,6 +6,7 @@ import { useFavouriteTools } from '@/hooks/useFavouriteTools';
 import { getToolMetadata } from '@/services/toolMetadata';
 import { activityTracker } from '@/services/ActivityTracker';
 import { getRecentFiles, RECENT_FILES_EVENT, type RecentFileMeta } from '@/services/recentFilesStore';
+import { deduplicateSearchableTools, rankToolSearch } from './toolSearch';
 
 interface ToolsHomeProps {
   onSelectTool: (tool: string, sectionId?: string) => void;
@@ -47,53 +48,45 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
     }).filter(Boolean) as typeof MENU_SECTIONS;
   }, [hiddenIds]);
 
-  // Flattened deduplicated list of all visible tools for searching
+  // Flattened deduplicated list of all visible tools for searching (merging cross-listed aliases)
   const allVisibleTools = useMemo(() => {
-    const seen = new Set<string>();
-    const list: { id: string; label: string; icon: React.FC<any>; sectionId: string; sectionLabel: string }[] = [];
+    const raw: {
+      id: string;
+      label: string;
+      icon: React.FC<any>;
+      sectionId: string;
+      sectionLabel: string;
+      meta?: ReturnType<typeof getToolMetadata>;
+    }[] = [];
     visibleSections.forEach(section => {
       if (section.items.length > 0) {
         section.items.forEach(item => {
-          if (seen.has(item.id)) return;
-          seen.add(item.id);
-          list.push({
+          raw.push({
             id: item.id,
             label: item.label,
             icon: item.icon,
             sectionId: section.id,
-            sectionLabel: section.label
+            sectionLabel: section.label,
+            meta: getToolMetadata(item.id),
           });
         });
-      } else if (!seen.has(section.id)) {
-        seen.add(section.id);
-        // Standalone section
-        list.push({
+      } else {
+        raw.push({
           id: section.id,
           label: section.label,
           icon: section.icon,
           sectionId: section.id,
-          sectionLabel: section.label
+          sectionLabel: section.label,
+          meta: getToolMetadata(section.id),
         });
       }
     });
-    return list;
+    return deduplicateSearchableTools(raw);
   }, [visibleSections]);
 
-  // Search results matching label, id, title, description, and keywords
+  // Relevance-ranked search results (exact & prefix matches first, zero mid-word noise)
   const searchResults = useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    const q = searchQuery.toLowerCase().trim();
-    return allVisibleTools.filter(t => {
-      if (t.label.toLowerCase().includes(q)) return true;
-      if (t.id.toLowerCase().includes(q)) return true;
-      const meta = getToolMetadata(t.id);
-      if (meta) {
-        if (meta.title.toLowerCase().includes(q)) return true;
-        if (meta.description.toLowerCase().includes(q)) return true;
-        if (meta.keywords.some(k => k.toLowerCase().includes(q))) return true;
-      }
-      return false;
-    });
+    return rankToolSearch(allVisibleTools, searchQuery);
   }, [searchQuery, allVisibleTools]);
 
   const quickAccessTools = useMemo(() => [

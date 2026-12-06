@@ -4,6 +4,7 @@ import { MENU_SECTIONS } from './ToolsSidebar';
 import { getToolMetadata } from '@/services/toolMetadata';
 import { useCustomTools } from '@/hooks/useCustomTools';
 import { activityTracker } from '@/services/ActivityTracker';
+import { deduplicateSearchableTools, rankToolSearch } from './toolSearch';
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -18,47 +19,52 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
   const { hiddenIds } = useCustomTools();
 
   const allItems = useMemo(() => {
-    const seenIds = new Set<string>();
-    const list: { id: string; label: string; sectionId: string; sectionLabel: string; icon: React.FC<{ size?: number; className?: string }>; desc?: string; keywords?: string[]; externalUrl?: string }[] = [];
+    const raw: {
+      id: string;
+      label: string;
+      sectionId: string;
+      sectionLabel: string;
+      icon: React.FC<{ size?: number; className?: string }>;
+      desc?: string;
+      meta?: ReturnType<typeof getToolMetadata>;
+      externalUrl?: string;
+    }[] = [];
     for (const s of MENU_SECTIONS) {
       if (s.id === 'home' || hiddenIds.includes(s.id)) continue;
       if (s.items.length > 0) {
         for (const item of s.items) {
-          if (hiddenIds.includes(item.id) || seenIds.has(item.id)) continue;
-          seenIds.add(item.id);
+          if (hiddenIds.includes(item.id)) continue;
           const meta = getToolMetadata(item.id);
-          list.push({
+          raw.push({
             id: item.id,
             label: item.label,
             sectionId: s.id,
             sectionLabel: s.label,
             icon: item.icon,
             desc: meta?.description,
-            keywords: meta?.keywords,
+            meta,
             externalUrl: item.externalUrl,
           });
         }
       } else {
-        if (seenIds.has(s.id)) continue;
-        seenIds.add(s.id);
         const meta = getToolMetadata(s.id);
-        list.push({
+        raw.push({
           id: s.id,
           label: s.label,
           sectionId: s.id,
           sectionLabel: s.label,
           icon: s.icon,
           desc: meta?.description,
-          keywords: meta?.keywords,
+          meta,
           externalUrl: s.externalUrl,
         });
       }
     }
-    return list;
+    return deduplicateSearchableTools(raw);
   }, [hiddenIds]);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     const recentOrder = new Map<string, number>();
     activityTracker.getStats().recentActivity.forEach((ev, idx) => {
       if (!recentOrder.has(ev.toolId)) recentOrder.set(ev.toolId, idx);
@@ -68,24 +74,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
       const rest = allItems.filter((item) => !recentOrder.has(item.id));
       return [...recents, ...rest].slice(0, 18);
     }
-    const scored: { item: typeof allItems[0]; score: number }[] = [];
-    for (const item of allItems) {
-      const labelL = item.label.toLowerCase();
-      const idL = item.id.toLowerCase();
-      let score = 0;
-      if (labelL === q || idL === q) score = 100;
-      else if (labelL.startsWith(q) || idL.startsWith(q)) score = 70;
-      else if (labelL.includes(q) || idL.includes(q)) score = 45;
-      else if (item.sectionLabel.toLowerCase().includes(q)) score = 20;
-      else if (item.desc?.toLowerCase().includes(q)) score = 15;
-      else if (item.keywords?.some((k) => k.toLowerCase().includes(q))) score = 10;
-      if (score > 0) {
-        if (recentOrder.has(item.id)) score += 3;
-        scored.push({ item, score });
-      }
-    }
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, 30).map((s) => s.item);
+    return rankToolSearch(allItems, q, { recentOrder, limit: 30 });
   }, [query, allItems, isOpen]);
 
   useEffect(() => {

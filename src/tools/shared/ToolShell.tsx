@@ -149,7 +149,7 @@ export const CopyBtn: React.FC<{ text: string; label?: string; className?: strin
       } ${className}`}
     >
       {copied ? <Check size={13} /> : <Copy size={13} />}
-      <span>{copied ? 'Copied' : label}</span>
+      {(copied || label) && <span>{copied ? 'Copied' : label}</span>}
     </button>
   );
 };

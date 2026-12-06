@@ -1,6 +1,16 @@
-import React, { useState, useMemo } from 'react';
-import { Calculator } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Calculator, Plus, Trash2 } from 'lucide-react';
 import { ToolShell, CopyBtn } from '../shared/ToolShell';
+import {
+  CalcHero,
+  CalcStatCard,
+  CalcInput,
+  CalcPresetPills,
+  CalcGaugeBar,
+  CalcFormulaCard,
+  fmtNum,
+  type CalcTone,
+} from '../shared/CalcUI';
 
 export type MathSciencePreset =
   | 'scientific-calculator' | 'scientific-calculator-pro' | 'formula-calculator'
@@ -26,7 +36,7 @@ const TITLES: Record<MathSciencePreset, string> = {
   'aspect-ratio': 'Aspect Ratio Calculator',
   'dpi-calculator': 'DPI / PPI Calculator',
   'resolution-calculator': 'Screen Resolution Calculator',
-  'average-calculator': 'Mean / Average Calculator',
+  'average-calculator': 'Mean / Average & Statistics Calculator',
   'weighted-average': 'Weighted Average Calculator',
   'prime-checker': 'Prime Number & Factor Checker',
   'gcd-lcm': 'GCD & LCM Calculator',
@@ -39,7 +49,7 @@ const TITLES: Record<MathSciencePreset, string> = {
   'number-base-converter': 'Number Base Converter (Bin/Oct/Dec/Hex)',
   'roman-numerals': 'Roman Numerals Converter',
   'number-to-words': 'Number to Words Converter',
-  'amount-in-words': 'Currency Amount in Words',
+  'amount-in-words': 'Amount in Words (Cheque Writer)',
 };
 
 const UNIT_TABLES: Record<string, { name: string; factor: number }[]> = {
@@ -116,11 +126,7 @@ function evalMathExpr(raw: string, angleMode: 'DEG' | 'RAD' | 'GRAD' = 'RAD'): s
     const gcdFn = (a: number, b: number): number => (b === 0 ? Math.abs(a) : gcdFn(b, a % b));
     const lcmFn = (a: number, b: number): number => Math.abs(a * b) / (gcdFn(a, b) || 1);
     const val = Function(
-      'fact',
-      'nCr',
-      'nPr',
-      'gcd',
-      'lcm',
+      'fact', 'nCr', 'nPr', 'gcd', 'lcm',
       `"use strict"; return (${clean});`
     )(factorialNum, nCrNum, nPrNum, gcdFn, lcmFn);
     if (typeof val === 'number') {
@@ -133,8 +139,8 @@ function evalMathExpr(raw: string, angleMode: 'DEG' | 'RAD' | 'GRAD' = 'RAD'): s
 }
 
 function toRoman(num: number): string {
-  if (num <= 0 || num >= 4000) return 'Enter 1–3999';
-  const vals: [number, string][] = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
+  if (num <= 0 || num >= 4000) return 'Enter 1 – 3999';
+  const vals: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
   let n = Math.floor(num), out = '';
   for (const [v, s] of vals) { while (n >= v) { out += s; n -= v; } }
   return out;
@@ -143,17 +149,46 @@ function toRoman(num: number): string {
 function numToWords(n: number): string {
   if (!Number.isFinite(n)) return '';
   if (n === 0) return 'zero';
-  const ones = ['','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
-  const tens = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+  const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
   const conv = (x: number): string => {
     if (x < 20) return ones[x];
     if (x < 100) return tens[Math.floor(x / 10)] + (x % 10 ? '-' + ones[x % 10] : '');
     if (x < 1000) return ones[Math.floor(x / 100)] + ' hundred' + (x % 100 ? ' ' + conv(x % 100) : '');
     if (x < 1e6) return conv(Math.floor(x / 1000)) + ' thousand' + (x % 1000 ? ' ' + conv(x % 1000) : '');
     if (x < 1e9) return conv(Math.floor(x / 1e6)) + ' million' + (x % 1e6 ? ' ' + conv(x % 1e6) : '');
+    if (x < 1e12) return conv(Math.floor(x / 1e9)) + ' billion' + (x % 1e9 ? ' ' + conv(x % 1e9) : '');
     return String(x);
   };
   return n < 0 ? 'minus ' + conv(Math.floor(Math.abs(n))) : conv(Math.floor(n));
+}
+
+function numToIndianWords(n: number): string {
+  if (!Number.isFinite(n)) return '';
+  if (n === 0) return 'zero';
+  const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const conv = (x: number): string => {
+    if (x < 20) return ones[x];
+    if (x < 100) return tens[Math.floor(x / 10)] + (x % 10 ? ' ' + ones[x % 10] : '');
+    if (x < 1000) return ones[Math.floor(x / 100)] + ' hundred' + (x % 100 ? ' ' + conv(x % 100) : '');
+    if (x < 100000) return conv(Math.floor(x / 1000)) + ' thousand' + (x % 1000 ? ' ' + conv(x % 1000) : '');
+    if (x < 10000000) return conv(Math.floor(x / 100000)) + ' lakh' + (x % 100000 ? ' ' + conv(x % 100000) : '');
+    return conv(Math.floor(x / 10000000)) + ' crore' + (x % 10000000 ? ' ' + conv(x % 10000000) : '');
+  };
+  return n < 0 ? 'minus ' + conv(Math.floor(Math.abs(n))) : conv(Math.floor(n));
+}
+
+const titleCase = (s: string) => s.replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+function isPrimeNum(n: number): boolean {
+  if (n < 2) return false;
+  if (n === 2) return true;
+  if (n % 2 === 0) return false;
+  for (let d = 3; d * d <= n; d += 2) {
+    if (n % d === 0) return false;
+  }
+  return true;
 }
 
 export const MathScienceUnitStudio: React.FC<{ preset?: MathSciencePreset }> = ({ preset = 'scientific-calculator' }) => {
@@ -163,21 +198,49 @@ export const MathScienceUnitStudio: React.FC<{ preset?: MathSciencePreset }> = (
   const [secondFn, setSecondFn] = useState(false);
   const [memoryVal, setMemoryVal] = useState(0);
   const [calcHistory, setCalcHistory] = useState<{ expr: string; res: string }[]>([]);
-  const [valIn, setValIn] = useState(10);
+  const [valIn, setValIn] = useState(preset === 'temperature-converter' ? 25 : preset === 'roman-numerals' ? 2026 : preset === 'amount-in-words' ? 125450 : 10);
   const [unitIdx, setUnitIdx] = useState(2);
   const [tempUnit, setTempUnit] = useState<'C' | 'F' | 'K'>('C');
   const [wPx, setWPx] = useState(1920);
   const [hPx, setHPx] = useState(1080);
   const [diagIn, setDiagIn] = useState(24);
-  const [aNum, setANum] = useState(24);
-  const [bNum, setBNum] = useState(36);
-  const [cNum, setCNum] = useState(-10);
-  const [numList, setNumList] = useState('10, 20, 30, 40, 50');
+  const [aNum, setANum] = useState(preset === 'quadratic-solver' ? 1 : preset === 'factorial-calculator' ? 10 : preset === 'prime-checker' ? 97 : preset === 'exponent-calculator' ? 2 : preset === 'logarithm-calculator' ? 1000 : 24);
+  const [bNum, setBNum] = useState(preset === 'quadratic-solver' ? -5 : preset === 'exponent-calculator' ? 10 : preset === 'logarithm-calculator' ? 10 : preset === 'modulo-calculator' ? 7 : 36);
+  const [cNum, setCNum] = useState(6);
+  const [numList, setNumList] = useState('12, 18, 25, 25, 34, 42, 54');
+  const [weightRows, setWeightRows] = useState([
+    { label: 'Assignments', val: 88, weight: 20 },
+    { label: 'Midterm Exam', val: 82, weight: 30 },
+    { label: 'Final Exam', val: 91, weight: 50 },
+  ]);
   const [baseIn, setBaseIn] = useState('255');
   const [fromBase, setFromBase] = useState(10);
+  const [wordCurrency, setWordCurrency] = useState<'INR' | 'USD'>('INR');
+
+  useEffect(() => {
+    if (preset === 'temperature-converter') setValIn(25);
+    else if (preset === 'roman-numerals') setValIn(2026);
+    else if (preset === 'amount-in-words') setValIn(125450);
+    else if (preset === 'number-to-words') setValIn(42500);
+    else setValIn(10);
+
+    if (preset === 'quadratic-solver') { setANum(1); setBNum(-5); setCNum(6); }
+    else if (preset === 'factorial-calculator') { setANum(10); }
+    else if (preset === 'prime-checker') { setANum(97); }
+    else if (preset === 'exponent-calculator') { setANum(2); setBNum(10); }
+    else if (preset === 'logarithm-calculator') { setANum(1000); setBNum(10); }
+    else if (preset === 'modulo-calculator') { setANum(100); setBNum(7); }
+    else if (preset === 'fraction-calculator') { setANum(48); setBNum(18); }
+    else if (preset === 'gcd-lcm') { setANum(24); setBNum(36); }
+    setUnitIdx(preset === 'speed-converter' || preset === 'area-converter' || preset === 'volume-converter' ? 1 : 2);
+  }, [preset]);
 
   const unitList = UNIT_TABLES[preset];
-  const gcd = (x: number, y: number): number => (y === 0 ? Math.abs(x) : gcd(y, x % y));
+  const gcd = (x: number, y: number): number => {
+    let a = Math.round(Math.abs(x)), b = Math.round(Math.abs(y));
+    while (b !== 0) { const t = b; b = a % b; a = t; }
+    return a || 1;
+  };
 
   const sciResult = useMemo(() => evalMathExpr(expr, preset === 'scientific-calculator-pro' ? angleMode : 'RAD'), [expr, angleMode, preset]);
   const formattedSciResult = useMemo(() => {
@@ -201,21 +264,30 @@ export const MathScienceUnitStudio: React.FC<{ preset?: MathSciencePreset }> = (
       while (rem % d === 0) { factors.push(d); rem /= d; }
     }
     if (rem > 1) factors.push(rem);
-    return { n, isPrime: factors.length === 1 && factors[0] === n, factors };
+    const divisors: number[] = [];
+    for (let d = 1; d * d <= n && divisors.length < 40; d++) {
+      if (n % d === 0) {
+        divisors.push(d);
+        if (d !== n / d) divisors.push(n / d);
+      }
+    }
+    divisors.sort((x, y) => x - y);
+    let nextP = n + 1;
+    while (!isPrimeNum(nextP) && nextP < n + 10000) nextP++;
+    let prevP = n - 1;
+    while (prevP >= 2 && !isPrimeNum(prevP)) prevP--;
+    return { n, isPrime: factors.length === 1 && factors[0] === n, factors, divisors, nextP, prevP: prevP >= 2 ? prevP : null };
   }, [aNum]);
 
-  const quadResult = useMemo(() => {
-    const disc = bNum * bNum - 4 * aNum * cNum;
-    if (aNum === 0) return 'Coefficient a cannot be 0';
-    if (disc > 0) return `x₁ = ${((-bNum + Math.sqrt(disc)) / (2 * aNum)).toFixed(4)}, x₂ = ${((-bNum - Math.sqrt(disc)) / (2 * aNum)).toFixed(4)}`;
-    if (disc === 0) return `x = ${(-bNum / (2 * aNum)).toFixed(4)}`;
-    const real = (-bNum / (2 * aNum)).toFixed(3);
-    const imag = (Math.sqrt(-disc) / (2 * aNum)).toFixed(3);
-    return `x₁ = ${real} + ${imag}i, x₂ = ${real} - ${imag}i`;
-  }, [aNum, bNum, cNum]);
-
   return (
-    <ToolShell title={TITLES[preset]} subtitle="Fast client-side math, conversions & engineering calculations" icon={Calculator} gradient="from-indigo-500 to-blue-600 shadow-indigo-200">
+    <ToolShell
+      title={TITLES[preset]}
+      subtitle="Fast client-side math, conversions & engineering calculations"
+      icon={Calculator}
+      gradient="from-indigo-500 to-blue-600 shadow-indigo-200"
+      maxWidth="max-w-4xl"
+    >
+      {/* ── SCIENTIFIC / FORMULA CALCULATOR ── */}
       {['scientific-calculator', 'scientific-calculator-pro', 'formula-calculator'].includes(preset) && (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
           {preset === 'scientific-calculator-pro' && (
@@ -264,30 +336,11 @@ export const MathScienceUnitStudio: React.FC<{ preset?: MathSciencePreset }> = (
           <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 text-xs">
             {(preset === 'scientific-calculator-pro'
               ? [
-                  secondFn ? 'asin(' : 'sin(',
-                  secondFn ? 'acos(' : 'cos(',
-                  secondFn ? 'atan(' : 'tan(',
-                  secondFn ? 'asinh(' : 'sinh(',
-                  secondFn ? 'acosh(' : 'cosh(',
-                  secondFn ? 'atanh(' : 'tanh(',
-                  'log(',
-                  secondFn ? 'log2(' : 'log10(',
-                  'sqrt(',
-                  '^',
-                  '!',
-                  ' mod ',
-                  'nCr(',
-                  'nPr(',
-                  'gcd(',
-                  'lcm(',
-                  'floor(',
-                  'ceil(',
-                  'π',
-                  'τ',
-                  'e',
-                  'φ',
-                  '(',
-                  ')',
+                  secondFn ? 'asin(' : 'sin(', secondFn ? 'acos(' : 'cos(', secondFn ? 'atan(' : 'tan(',
+                  secondFn ? 'asinh(' : 'sinh(', secondFn ? 'acosh(' : 'cosh(', secondFn ? 'atanh(' : 'tanh(',
+                  'log(', secondFn ? 'log2(' : 'log10(', 'sqrt(', '^', '!', ' mod ',
+                  'nCr(', 'nPr(', 'gcd(', 'lcm(', 'floor(', 'ceil(',
+                  'π', 'τ', 'e', 'φ', '(', ')',
                   '7', '8', '9', '/', '*', '4', '5', '6', '-', '+', '1', '2', '3', '0', '.', ','
                 ]
               : ['sin(', 'cos(', 'tan(', 'sqrt(', 'log10(', 'pow(', 'pi', '(', ')', '+', '-', '*', '/', '7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.']
@@ -308,12 +361,7 @@ export const MathScienceUnitStudio: React.FC<{ preset?: MathSciencePreset }> = (
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
                 {calcHistory.map((item, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setExpr(item.expr)}
-                    className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-indigo-50 text-left text-xs font-mono cursor-pointer"
-                  >
+                  <button key={idx} type="button" onClick={() => setExpr(item.expr)} className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-indigo-50 text-left text-xs font-mono cursor-pointer">
                     <span className="truncate text-slate-600">{item.expr}</span>
                     <span className="font-bold text-indigo-700 shrink-0">= {item.res}</span>
                   </button>
@@ -324,147 +372,565 @@ export const MathScienceUnitStudio: React.FC<{ preset?: MathSciencePreset }> = (
         </div>
       )}
 
+      {/* ── UNIT CONVERTERS ── */}
       {unitList && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input type="number" value={valIn} onChange={(e) => setValIn(Number(e.target.value) || 0)} className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-bold" />
-            <select value={unitIdx} onChange={(e) => setUnitIdx(Number(e.target.value))} className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white">
-              {unitList.map((u, i) => <option key={u.name} value={i}>{u.name}</option>)}
-            </select>
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <CalcInput label="Input Value" value={valIn} onChange={setValIn} />
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 block">From Unit</label>
+              <select value={unitIdx} onChange={(e) => setUnitIdx(Number(e.target.value))} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900">
+                {unitList.map((u, i) => <option key={u.name} value={i}>{u.name}</option>)}
+              </select>
+            </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            {unitList.map((u) => {
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {unitList.map((u, idx) => {
               const converted = (valIn * (unitList[unitIdx]?.factor || 1)) / u.factor;
+              const str = String(Number(converted.toPrecision(8)));
               return (
-                <div key={u.name} className="p-3 rounded-xl bg-slate-50 flex justify-between items-center">
-                  <span className="font-semibold text-slate-600">{u.name}</span>
-                  <span className="font-mono font-bold text-slate-900">{Number(converted.toPrecision(8))}</span>
-                </div>
+                <CalcStatCard
+                  key={u.name}
+                  label={u.name}
+                  value={str}
+                  tone={idx === unitIdx ? 'indigo' : 'slate'}
+                  copyText={str}
+                />
               );
             })}
           </div>
         </div>
       )}
 
-      {preset === 'temperature-converter' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-          <div className="flex gap-2">
-            <input type="number" value={valIn} onChange={(e) => setValIn(Number(e.target.value) || 0)} className="flex-1 px-3.5 py-2 border border-slate-200 rounded-xl text-sm font-bold" />
-            <select value={tempUnit} onChange={(e) => setTempUnit(e.target.value as 'C' | 'F' | 'K')} className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white">
-              <option value="C">°C Celsius</option><option value="F">°F Fahrenheit</option><option value="K">K Kelvin</option>
-            </select>
-          </div>
-          {(() => {
-            const c = tempUnit === 'C' ? valIn : tempUnit === 'F' ? ((valIn - 32) * 5) / 9 : valIn - 273.15;
-            return (
-              <div className="grid grid-cols-3 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50"><strong>Celsius:</strong> {c.toFixed(2)} °C</div>
-                <div className="p-3 rounded-xl bg-slate-50"><strong>Fahrenheit:</strong> {((c * 9) / 5 + 32).toFixed(2)} °F</div>
-                <div className="p-3 rounded-xl bg-slate-50"><strong>Kelvin:</strong> {(c + 273.15).toFixed(2)} K</div>
+      {/* ── TEMPERATURE CONVERTER ── */}
+      {preset === 'temperature-converter' && (() => {
+        const c = tempUnit === 'C' ? valIn : tempUnit === 'F' ? ((valIn - 32) * 5) / 9 : valIn - 273.15;
+        const f = (c * 9) / 5 + 32;
+        const k = c + 273.15;
+        const tone: CalcTone = c <= 0 ? 'sky' : c <= 28 ? 'emerald' : c <= 45 ? 'amber' : 'rose';
+        const pct = ((Math.min(100, Math.max(-20, c)) + 20) / 120) * 100;
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+              <CalcPresetPills
+                label="Benchmarks"
+                options={[
+                  { label: 'Freezing (0°C)', active: tempUnit === 'C' && valIn === 0, onClick: () => { setTempUnit('C'); setValIn(0); } },
+                  { label: 'Room (22°C)', active: tempUnit === 'C' && valIn === 22, onClick: () => { setTempUnit('C'); setValIn(22); } },
+                  { label: 'Body (37°C)', active: tempUnit === 'C' && valIn === 37, onClick: () => { setTempUnit('C'); setValIn(37); } },
+                  { label: 'Boiling (100°C)', active: tempUnit === 'C' && valIn === 100, onClick: () => { setTempUnit('C'); setValIn(100); } },
+                ]}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <CalcInput label="Temperature Value" value={valIn} onChange={setValIn} />
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 block">Input Scale</label>
+                  <select value={tempUnit} onChange={(e) => setTempUnit(e.target.value as 'C' | 'F' | 'K')} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900">
+                    <option value="C">°C — Celsius</option>
+                    <option value="F">°F — Fahrenheit</option>
+                    <option value="K">K — Kelvin</option>
+                  </select>
+                </div>
               </div>
-            );
-          })()}
-        </div>
-      )}
+            </div>
 
-      {['aspect-ratio', 'dpi-calculator', 'resolution-calculator'].includes(preset) && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-semibold text-slate-600">
-            <label>Width (px)<input type="number" value={wPx} onChange={(e) => setWPx(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl" /></label>
-            <label>Height (px)<input type="number" value={hPx} onChange={(e) => setHPx(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl" /></label>
-            <label>Diagonal (in)<input type="number" value={diagIn} onChange={(e) => setDiagIn(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl" /></label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <CalcStatCard label="Celsius (°C)" value={`${c.toFixed(2)} °C`} tone={tempUnit === 'C' ? 'indigo' : 'sky'} copyText={`${c.toFixed(2)} °C`} />
+              <CalcStatCard label="Fahrenheit (°F)" value={`${f.toFixed(2)} °F`} tone={tempUnit === 'F' ? 'indigo' : 'amber'} copyText={`${f.toFixed(2)} °F`} />
+              <CalcStatCard label="Kelvin (K)" value={`${k.toFixed(2)} K`} tone={tempUnit === 'K' ? 'indigo' : 'violet'} copyText={`${k.toFixed(2)} K`} />
+            </div>
+
+            <CalcGaugeBar
+              title="Thermal Reference Scale (°C)"
+              valueLabel={`${c.toFixed(1)} °C`}
+              percent={pct}
+              badge={{ text: c <= 0 ? 'Freezing' : c <= 28 ? 'Mild / Room' : c <= 45 ? 'Hot' : 'Extreme Heat', tone }}
+              zones={[
+                { label: 'Cold', range: '≤ 0°C', color: 'bg-sky-400', flex: 17 },
+                { label: 'Mild', range: '1–28°C', color: 'bg-emerald-500', flex: 25 },
+                { label: 'Warm', range: '29–45°C', color: 'bg-amber-400', flex: 18 },
+                { label: 'Boiling+', range: '45–100°C', color: 'bg-rose-500', flex: 40 },
+              ]}
+            />
           </div>
-          {(() => {
-            const g = gcd(wPx, hPx);
-            const ppi = Math.hypot(wPx, hPx) / diagIn;
-            return (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-indigo-50"><strong>Aspect Ratio:</strong> {wPx / g}:{hPx / g}</div>
-                <div className="p-3 rounded-xl bg-slate-50"><strong>Megapixels:</strong> {((wPx * hPx) / 1e6).toFixed(2)} MP</div>
-                <div className="p-3 rounded-xl bg-slate-50"><strong>Pixel Density:</strong> {ppi.toFixed(1)} PPI</div>
-              </div>
-            );
-          })()}
-        </div>
-      )}
+        );
+      })()}
 
+      {/* ── ASPECT RATIO / DPI / RESOLUTION ── */}
+      {['aspect-ratio', 'dpi-calculator', 'resolution-calculator'].includes(preset) && (() => {
+        const g = gcd(wPx, hPx);
+        const rw = Math.round(wPx / g), rh = Math.round(hPx / g);
+        const ppi = Math.hypot(wPx, hPx) / Math.max(0.5, diagIn);
+        const mp = (wPx * hPx) / 1e6;
+        const dotPitch = 25.4 / Math.max(1, ppi);
+        const previewW = 160;
+        const previewH = Math.max(44, Math.min(140, Math.round(previewW * (hPx / Math.max(1, wPx)))));
+
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+              <CalcPresetPills
+                label="Screens"
+                options={[
+                  { label: '1080p FHD (24")', active: wPx === 1920 && hPx === 1080, onClick: () => { setWPx(1920); setHPx(1080); setDiagIn(24); } },
+                  { label: '1440p QHD (27")', active: wPx === 2560 && hPx === 1440, onClick: () => { setWPx(2560); setHPx(1440); setDiagIn(27); } },
+                  { label: '4K UHD (32")', active: wPx === 3840 && hPx === 2160, onClick: () => { setWPx(3840); setHPx(2160); setDiagIn(32); } },
+                  { label: 'Mobile 9:16 (6.1")', active: wPx === 1170 && hPx === 2532, onClick: () => { setWPx(1170); setHPx(2532); setDiagIn(6.1); } },
+                ]}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <CalcInput label="Width" value={wPx} onChange={(v) => setWPx(Math.max(1, Math.round(v)))} suffix="px" min={1} />
+                <CalcInput label="Height" value={hPx} onChange={(v) => setHPx(Math.max(1, Math.round(v)))} suffix="px" min={1} />
+                <CalcInput label="Screen Diagonal" value={diagIn} onChange={(v) => setDiagIn(Math.max(0.5, v))} suffix="in" min={1} step={0.1} />
+              </div>
+            </div>
+
+            <CalcHero
+              label={preset === 'dpi-calculator' ? 'Pixel Density (PPI / DPI)' : 'Aspect Ratio & Screen Metrics'}
+              value={preset === 'dpi-calculator' ? `${ppi.toFixed(1)} PPI` : `${rw} : ${rh}`}
+              badge={`${mp.toFixed(2)} MP`}
+              sublabel={`${fmtNum(wPx, 0)} × ${fmtNum(hPx, 0)} (${fmtNum(wPx * hPx, 0)} pixels) · Dot pitch ${dotPitch.toFixed(3)} mm`}
+              tone="indigo"
+              copyText={`${wPx}x${hPx} | Aspect ${rw}:${rh} | ${ppi.toFixed(1)} PPI | ${mp.toFixed(2)} MP`}
+              secondary={[
+                { label: 'Aspect Ratio', value: `${rw} : ${rh}` },
+                { label: 'Pixel Density', value: `${ppi.toFixed(1)} PPI` },
+                { label: 'Print @ 300 DPI', value: `${(wPx / 300).toFixed(1)}" × ${(hPx / 300).toFixed(1)}"` },
+              ]}
+            />
+
+            <div className="rounded-xl border border-slate-200/80 bg-white p-4 flex flex-col items-center justify-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Live Frame Preview</span>
+              <div style={{ width: previewW, height: previewH }} className="rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 text-white font-black text-xs flex flex-col items-center justify-center shadow-md">
+                <span>{rw} : {rh}</span>
+                <span className="text-[10px] font-medium text-white/80">{wPx}×{hPx}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── NUMBER BASE / ROMAN / WORDS / AMOUNT IN WORDS ── */}
       {['number-base-converter', 'roman-numerals', 'number-to-words', 'amount-in-words'].includes(preset) && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-          {preset === 'number-base-converter' ? (
-            <>
-              <div className="flex gap-2">
-                <input value={baseIn} onChange={(e) => setBaseIn(e.target.value)} className="flex-1 px-3 py-2 border border-slate-200 rounded-xl font-mono text-sm" />
-                <select value={fromBase} onChange={(e) => setFromBase(Number(e.target.value))} className="px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                  <option value={10}>Dec (10)</option><option value={2}>Bin (2)</option><option value={8}>Oct (8)</option><option value={16}>Hex (16)</option>
-                </select>
-              </div>
-              {(() => {
-                const n = parseInt(baseIn, fromBase);
-                if (Number.isNaN(n)) return <p className="text-xs text-rose-600">Invalid number for base {fromBase}</p>;
-                return (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                    <div className="p-3 rounded-xl bg-slate-50"><strong>DEC:</strong> {n.toString(10)}</div>
-                    <div className="p-3 rounded-xl bg-slate-50"><strong>HEX:</strong> {n.toString(16).toUpperCase()}</div>
-                    <div className="p-3 rounded-xl bg-slate-50"><strong>OCT:</strong> {n.toString(8)}</div>
-                    <div className="p-3 rounded-xl bg-slate-50"><strong>BIN:</strong> {n.toString(2)}</div>
+        <div className="space-y-4">
+          {preset === 'number-base-converter' ? (() => {
+            const n = parseInt(baseIn.trim(), fromBase);
+            const valid = !Number.isNaN(n);
+            return (
+              <>
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">Input Value</label>
+                    <input value={baseIn} onChange={(e) => setBaseIn(e.target.value)} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm font-bold text-slate-900" />
                   </div>
-                );
-              })()}
-            </>
-          ) : (
-            <>
-              <input type="number" value={valIn} onChange={(e) => setValIn(Number(e.target.value) || 0)} className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-bold" />
-              <div className="p-4 rounded-xl bg-indigo-50 font-bold text-indigo-800 text-sm flex justify-between items-center">
-                <span>
-                  {preset === 'roman-numerals'
-                    ? toRoman(valIn)
-                    : preset === 'amount-in-words'
-                    ? `${numToWords(Math.floor(valIn))} rupees / dollars only`
-                    : numToWords(valIn)}
-                </span>
-                <CopyBtn text={preset === 'roman-numerals' ? toRoman(valIn) : numToWords(valIn)} />
-              </div>
-            </>
-          )}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">Input Base</label>
+                    <select value={fromBase} onChange={(e) => setFromBase(Number(e.target.value))} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900">
+                      <option value={10}>Decimal (Base 10)</option>
+                      <option value={2}>Binary (Base 2)</option>
+                      <option value={8}>Octal (Base 8)</option>
+                      <option value={16}>Hexadecimal (Base 16)</option>
+                    </select>
+                  </div>
+                </div>
+                {!valid ? (
+                  <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
+                    Invalid digits for Base {fromBase}.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <CalcStatCard label="Decimal (Base 10)" value={n.toString(10)} tone="indigo" copyText={n.toString(10)} />
+                    <CalcStatCard label="Hexadecimal (Base 16)" value={`0x${n.toString(16).toUpperCase()}`} tone="violet" copyText={n.toString(16).toUpperCase()} />
+                    <CalcStatCard label="Octal (Base 8)" value={`0o${n.toString(8)}`} tone="sky" copyText={n.toString(8)} />
+                    <CalcStatCard label="Binary (Base 2)" value={n.toString(2)} hint={`${n.toString(2).length} bits`} tone="emerald" copyText={n.toString(2)} />
+                  </div>
+                )}
+              </>
+            );
+          })() : (() => {
+            const whole = Math.floor(Math.abs(valIn));
+            const paise = Math.round((Math.abs(valIn) - whole) * 100);
+            const resultText =
+              preset === 'roman-numerals'
+                ? toRoman(valIn)
+                : preset === 'amount-in-words'
+                ? wordCurrency === 'INR'
+                  ? `${titleCase(numToIndianWords(whole))} Rupees${paise > 0 ? ` and ${titleCase(numToIndianWords(paise))} Paise` : ''} Only`
+                  : `${titleCase(numToWords(whole))} Dollars${paise > 0 ? ` and ${titleCase(numToWords(paise))} Cents` : ''} Only`
+                : titleCase(numToWords(valIn));
+
+            return (
+              <>
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+                  {preset === 'amount-in-words' && (
+                    <CalcPresetPills
+                      label="Currency Format"
+                      options={[
+                        { label: 'INR (Lakhs / Crores)', active: wordCurrency === 'INR', onClick: () => setWordCurrency('INR') },
+                        { label: 'USD (Thousands / Millions)', active: wordCurrency === 'USD', onClick: () => setWordCurrency('USD') },
+                      ]}
+                    />
+                  )}
+                  <CalcInput
+                    label={preset === 'roman-numerals' ? 'Arabic Integer (1 – 3999)' : preset === 'amount-in-words' ? 'Cheque / Invoice Amount' : 'Enter Number'}
+                    value={valIn}
+                    onChange={setValIn}
+                    prefix={preset === 'amount-in-words' ? (wordCurrency === 'INR' ? '₹' : '$') : undefined}
+                    step={preset === 'amount-in-words' ? 0.01 : 1}
+                  />
+                </div>
+                <CalcHero
+                  label={preset === 'roman-numerals' ? 'Roman Numeral' : preset === 'amount-in-words' ? 'Written Cheque Amount' : 'Spelled Out Number'}
+                  value={resultText}
+                  badge={preset === 'amount-in-words' ? `${wordCurrency === 'INR' ? '₹' : '$'}${fmtNum(valIn)}` : undefined}
+                  tone="indigo"
+                  copyText={resultText}
+                />
+              </>
+            );
+          })()}
         </div>
       )}
 
-      {['average-calculator', 'weighted-average', 'prime-checker', 'gcd-lcm', 'factorial-calculator', 'exponent-calculator', 'logarithm-calculator', 'modulo-calculator', 'quadratic-solver', 'fraction-calculator'].includes(preset) && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-          {preset === 'average-calculator' || preset === 'weighted-average' ? (
-            <>
-              <textarea value={numList} onChange={(e) => setNumList(e.target.value)} rows={3} className="w-full p-3 border border-slate-200 rounded-xl font-mono text-xs" />
-              {(() => {
-                const ns = numList.split(/[\s,;]+/).map(Number).filter((x) => !Number.isNaN(x));
-                const avg = ns.length ? ns.reduce((a, b) => a + b, 0) / ns.length : 0;
-                return <p className="text-sm font-bold text-indigo-700">Count: {ns.length} · Sum: {ns.reduce((a, b) => a + b, 0)} · Average: {avg.toFixed(4)}</p>;
-              })()}
-            </>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-semibold text-slate-600">
-                <label>A / Number<input type="number" value={aNum} onChange={(e) => setANum(Number(e.target.value) || 0)} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl" /></label>
-                {!['prime-checker', 'factorial-calculator'].includes(preset) && (
-                  <label>B / Base<input type="number" value={bNum} onChange={(e) => setBNum(Number(e.target.value) || 0)} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl" /></label>
-                )}
-                {preset === 'quadratic-solver' && (
-                  <label>C<input type="number" value={cNum} onChange={(e) => setCNum(Number(e.target.value) || 0)} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl" /></label>
-                )}
+      {/* ── AVERAGE & WEIGHTED AVERAGE ── */}
+      {preset === 'average-calculator' && (() => {
+        const ns = numList.split(/[\s,;]+/).filter(Boolean).map(Number).filter((x) => !Number.isNaN(x));
+        const sorted = [...ns].sort((x, y) => x - y);
+        const count = ns.length;
+        const sum = ns.reduce((acc, x) => acc + x, 0);
+        const mean = count ? sum / count : 0;
+        const median = count ? (count % 2 === 1 ? sorted[(count - 1) / 2] : (sorted[count / 2 - 1] + sorted[count / 2]) / 2) : 0;
+        const min = count ? sorted[0] : 0;
+        const max = count ? sorted[count - 1] : 0;
+        const variance = count ? ns.reduce((acc, x) => acc + Math.pow(x - mean, 2), 0) / count : 0;
+        const stdDev = Math.sqrt(variance);
+        const freq = new Map<number, number>();
+        ns.forEach((n) => freq.set(n, (freq.get(n) ?? 0) + 1));
+        let maxF = 0;
+        freq.forEach((f) => { if (f > maxF) maxF = f; });
+        const modes = maxF > 1 ? Array.from(freq.entries()).filter(([, f]) => f === maxF).map(([k]) => k) : [];
+
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-2">
+              <label className="text-xs font-bold text-slate-700 block">Numbers (comma, space, or newline separated)</label>
+              <textarea value={numList} onChange={(e) => setNumList(e.target.value)} rows={3} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm font-semibold focus:bg-white" />
+            </div>
+
+            <CalcHero
+              label="Arithmetic Mean (Average)"
+              value={fmtNum(mean, 4)}
+              badge={`${count} values`}
+              sublabel={`Sum = ${fmtNum(sum, 4)} · Median = ${fmtNum(median, 4)} · Std Dev = ${fmtNum(stdDev, 4)}`}
+              tone="indigo"
+              copyText={`Mean: ${mean.toFixed(4)} | Median: ${median.toFixed(4)} | Sum: ${sum} | Count: ${count} | Std Dev: ${stdDev.toFixed(4)}`}
+            />
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <CalcStatCard label="Median" value={fmtNum(median, 4)} tone="violet" />
+              <CalcStatCard label="Mode" value={modes.length ? modes.join(', ') : 'None'} hint={modes.length ? `${maxF}× frequency` : 'All unique'} tone="sky" />
+              <CalcStatCard label="Min / Max" value={`${fmtNum(min)} / ${fmtNum(max)}`} hint={`Range: ${fmtNum(max - min)}`} tone="emerald" />
+              <CalcStatCard label="Std Deviation (σ)" value={fmtNum(stdDev, 4)} hint={`Variance: ${fmtNum(variance, 2)}`} tone="amber" />
+            </div>
+          </div>
+        );
+      })()}
+
+      {preset === 'weighted-average' && (() => {
+        const totalW = weightRows.reduce((s, r) => s + Math.max(0, r.weight), 0);
+        const weightedSum = weightRows.reduce((s, r) => s + r.val * Math.max(0, r.weight), 0);
+        const wAvg = totalW > 0 ? weightedSum / totalW : 0;
+        const simpleAvg = weightRows.length ? weightRows.reduce((s, r) => s + r.val, 0) / weightRows.length : 0;
+
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
+              <div className="grid grid-cols-12 gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                <span className="col-span-5">Item / Component</span>
+                <span className="col-span-3">Score / Value</span>
+                <span className="col-span-3">Weight</span>
+                <span className="col-span-1" />
               </div>
-              <div className="p-4 rounded-xl bg-indigo-50 text-sm font-bold text-indigo-900">
-                {preset === 'prime-checker' && `${primeInfo.n} is ${primeInfo.isPrime ? 'PRIME' : 'COMPOSITE'} (Factors: ${primeInfo.factors.join(' × ')})`}
-                {preset === 'gcd-lcm' && (() => { const g = gcd(aNum, bNum) || 1; return `GCD = ${g} · LCM = ${Math.abs(aNum * bNum) / g}`; })()}
-                {preset === 'factorial-calculator' && (() => { let r = 1n; for (let i = 2n; i <= BigInt(Math.min(170, Math.max(0, Math.floor(aNum)))); i++) r *= i; return `${Math.floor(aNum)}! = ${r.toString()}`; })()}
-                {preset === 'exponent-calculator' && `${aNum}^${bNum} = ${Math.pow(aNum, bNum)}`}
-                {preset === 'logarithm-calculator' && `log_${bNum || 10}(${aNum}) = ${(Math.log(aNum) / Math.log(bNum || 10)).toFixed(6)}`}
-                {preset === 'modulo-calculator' && `${aNum} mod ${bNum || 1} = ${aNum % (bNum || 1)}`}
-                {preset === 'quadratic-solver' && quadResult}
-                {preset === 'fraction-calculator' && (() => { const g = gcd(aNum, bNum || 1) || 1; return `Simplified: ${aNum / g} / ${(bNum || 1) / g} (${(aNum / (bNum || 1)).toFixed(4)})`; })()}
-              </div>
-            </>
-          )}
+              {weightRows.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                  <input value={row.label} onChange={(e) => setWeightRows((p) => p.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))} className="col-span-5 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                  <input type="number" value={row.val} onChange={(e) => setWeightRows((p) => p.map((x, i) => (i === idx ? { ...x, val: Number(e.target.value) || 0 } : x)))} className="col-span-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold tabular-nums" />
+                  <input type="number" value={row.weight} onChange={(e) => setWeightRows((p) => p.map((x, i) => (i === idx ? { ...x, weight: Number(e.target.value) || 0 } : x)))} className="col-span-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold tabular-nums" />
+                  <button type="button" onClick={() => setWeightRows((p) => p.filter((_, i) => i !== idx))} className="col-span-1 p-2 text-rose-500 hover:bg-rose-50 rounded-lg justify-self-end cursor-pointer"><Trash2 size={14} /></button>
+                </div>
+              ))}
+              <button type="button" onClick={() => setWeightRows((p) => [...p, { label: `Item ${p.length + 1}`, val: 80, weight: 10 }])} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">
+                <Plus size={13} /> Add Row
+              </button>
+            </div>
+
+            <CalcHero
+              label="Weighted Average"
+              value={fmtNum(wAvg, 4)}
+              badge={`Total Weight: ${fmtNum(totalW)}`}
+              sublabel={`Simple unweighted mean: ${fmtNum(simpleAvg, 4)} (Delta: ${wAvg - simpleAvg >= 0 ? '+' : ''}${fmtNum(wAvg - simpleAvg, 2)})`}
+              tone="indigo"
+              copyText={wAvg.toFixed(4)}
+            />
+          </div>
+        );
+      })()}
+
+      {/* ── NUMBER THEORY & ALGEBRA TOOLS ── */}
+      {preset === 'prime-checker' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+            <CalcInput label="Positive Integer to Inspect" value={aNum} onChange={(v) => setANum(Math.max(2, Math.floor(Math.abs(v) || 2)))} min={2} />
+          </div>
+          <CalcHero
+            label="Primality Verdict"
+            value={`${fmtNum(primeInfo.n, 0)} is ${primeInfo.isPrime ? 'PRIME' : 'COMPOSITE'}`}
+            badge={`${primeInfo.divisors.length} Divisors`}
+            sublabel={`Prime Factorization: ${primeInfo.factors.join(' × ')}`}
+            tone={primeInfo.isPrime ? 'emerald' : 'amber'}
+            copyText={`${primeInfo.n} is ${primeInfo.isPrime ? 'PRIME' : 'COMPOSITE'} (${primeInfo.factors.join(' × ')})`}
+            secondary={[
+              { label: 'Previous Prime', value: primeInfo.prevP ? fmtNum(primeInfo.prevP, 0) : 'None' },
+              { label: 'Next Prime', value: fmtNum(primeInfo.nextP, 0) },
+              { label: 'Prime Factors', value: String(primeInfo.factors.length) },
+            ]}
+          />
+          <div className="rounded-xl border border-slate-200/80 bg-white p-4 space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">All Divisors</div>
+            <div className="flex flex-wrap gap-1.5">
+              {primeInfo.divisors.map((d) => (
+                <span key={d} className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-mono font-bold text-slate-700">{d}</span>
+              ))}
+            </div>
+          </div>
         </div>
       )}
+
+      {preset === 'gcd-lcm' && (() => {
+        const ia = Math.round(Math.abs(aNum)) || 1, ib = Math.round(Math.abs(bNum)) || 1;
+        const g = gcd(ia, ib);
+        const l = Math.abs(ia * ib) / g;
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <CalcInput label="Integer A" value={aNum} onChange={setANum} />
+              <CalcInput label="Integer B" value={bNum} onChange={setBNum} />
+            </div>
+            <CalcHero
+              label="Greatest Common Divisor & Least Common Multiple"
+              value={`GCD = ${fmtNum(g, 0)}  ·  LCM = ${fmtNum(l, 0)}`}
+              badge={g === 1 ? 'Coprime Numbers' : `Simplified Ratio ${ia / g} : ${ib / g}`}
+              tone="indigo"
+              copyText={`GCD(${ia}, ${ib}) = ${g} | LCM(${ia}, ${ib}) = ${l}`}
+            />
+            <CalcFormulaCard formula={`LCM(a, b) = |a × b| ÷ GCD(a, b) = (${ia} × ${ib}) ÷ ${g} = ${l}`} />
+          </div>
+        );
+      })()}
+
+      {preset === 'factorial-calculator' && (() => {
+        const n = Math.min(170, Math.max(0, Math.floor(aNum)));
+        let r = 1n;
+        for (let i = 2n; i <= BigInt(n); i++) r *= i;
+        const fullStr = r.toString();
+        let zeros = 0;
+        for (let d = 5; Math.floor(n / d) > 0; d *= 5) zeros += Math.floor(n / d);
+        const sci = factorialNum(n);
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+              <CalcInput label="Integer n (0 – 170)" value={n} onChange={(v) => setANum(Math.min(170, Math.max(0, Math.floor(v))))} min={0} max={170} slider />
+            </div>
+            <CalcHero
+              label={`Exact Factorial (${n}!)`}
+              value={fullStr.length > 26 ? `${fullStr.slice(0, 18)}… (${fullStr.length} digits)` : fullStr}
+              badge={`${fullStr.length} digits`}
+              sublabel={`Scientific: ${Number.isFinite(sci) ? sci.toExponential(6) : 'Overflow'} · Trailing zeros: ${zeros}`}
+              tone="violet"
+              copyText={fullStr}
+            />
+            {fullStr.length > 26 && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs text-slate-700 break-all leading-relaxed">
+                {fullStr}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {preset === 'exponent-calculator' && (() => {
+        const res = Math.pow(aNum, bNum);
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <CalcInput label="Base (a)" value={aNum} onChange={setANum} />
+              <CalcInput label="Exponent (b)" value={bNum} onChange={setBNum} />
+            </div>
+            <CalcHero
+              label={`Power Result (${aNum}^${bNum})`}
+              value={Number.isFinite(res) ? (Math.abs(res) >= 1e12 ? res.toExponential(6) : fmtNum(res, 6)) : String(res)}
+              badge={`Scientific: ${Number.isFinite(res) ? res.toExponential(4) : '∞'}`}
+              tone="indigo"
+              copyText={String(res)}
+              secondary={[
+                { label: 'Reciprocal (a^-b)', value: res !== 0 && Number.isFinite(res) ? (1 / res).toPrecision(6) : '—' },
+                { label: 'Square (a²)', value: fmtNum(aNum * aNum, 4) },
+                { label: 'Cube (a³)', value: fmtNum(aNum * aNum * aNum, 4) },
+              ]}
+            />
+          </div>
+        );
+      })()}
+
+      {preset === 'logarithm-calculator' && (() => {
+        const x = Math.max(1e-12, aNum);
+        const base = bNum > 0 && bNum !== 1 ? bNum : 10;
+        const res = Math.log(x) / Math.log(base);
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+              <CalcPresetPills
+                label="Common Bases"
+                options={[
+                  { label: 'Base 2 (log₂)', active: bNum === 2, onClick: () => setBNum(2) },
+                  { label: 'Base e (ln)', active: Math.abs(bNum - Math.E) < 0.01, onClick: () => setBNum(Number(Math.E.toFixed(6))) },
+                  { label: 'Base 10 (log₁₀)', active: bNum === 10, onClick: () => setBNum(10) },
+                ]}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <CalcInput label="Value (x > 0)" value={aNum} onChange={setANum} min={0.0001} />
+                <CalcInput label="Base (b > 0, b ≠ 1)" value={bNum} onChange={setBNum} min={0.01} />
+              </div>
+            </div>
+            <CalcHero
+              label={`Logarithm log_${base}(${x})`}
+              value={res.toFixed(6)}
+              sublabel={`Verification: ${base}^${res.toFixed(4)} ≈ ${Math.pow(base, res).toPrecision(6)}`}
+              tone="sky"
+              copyText={res.toFixed(6)}
+              secondary={[
+                { label: 'Natural Log ln(x)', value: Math.log(x).toFixed(6) },
+                { label: 'Common Log log₁₀(x)', value: Math.log10(x).toFixed(6) },
+                { label: 'Binary Log log₂(x)', value: Math.log2(x).toFixed(6) },
+              ]}
+            />
+          </div>
+        );
+      })()}
+
+      {preset === 'modulo-calculator' && (() => {
+        const divisor = bNum === 0 ? 1 : bNum;
+        const q = Math.trunc(aNum / divisor);
+        const rem = aNum % divisor;
+        const eucRem = ((aNum % divisor) + Math.abs(divisor)) % Math.abs(divisor);
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <CalcInput label="Dividend (a)" value={aNum} onChange={setANum} />
+              <CalcInput label="Divisor (b)" value={bNum} onChange={setBNum} />
+            </div>
+            <CalcHero
+              label={`Modulo Remainder (${aNum} mod ${divisor})`}
+              value={String(rem)}
+              badge={rem === 0 ? 'Evenly Divisible ✓' : `Quotient = ${q}`}
+              sublabel={`${aNum} = (${q} × ${divisor}) + ${rem} · Euclidean positive mod = ${eucRem}`}
+              tone={rem === 0 ? 'emerald' : 'indigo'}
+              copyText={String(rem)}
+            />
+          </div>
+        );
+      })()}
+
+      {preset === 'quadratic-solver' && (() => {
+        const disc = bNum * bNum - 4 * aNum * cNum;
+        const valid = aNum !== 0;
+        const vertexX = valid ? -bNum / (2 * aNum) : 0;
+        const vertexY = valid ? aNum * vertexX * vertexX + bNum * vertexX + cNum : 0;
+        let rootsDisplay = 'Coefficient a cannot be 0';
+        let nature = 'Linear (not quadratic)';
+        let tone: CalcTone = 'amber';
+        if (valid) {
+          if (disc > 0) {
+            const x1 = (-bNum + Math.sqrt(disc)) / (2 * aNum);
+            const x2 = (-bNum - Math.sqrt(disc)) / (2 * aNum);
+            rootsDisplay = `x₁ = ${x1.toFixed(4)}  ,  x₂ = ${x2.toFixed(4)}`;
+            nature = '2 Distinct Real Roots';
+            tone = 'emerald';
+          } else if (disc === 0) {
+            rootsDisplay = `x = ${(-bNum / (2 * aNum)).toFixed(4)}`;
+            nature = '1 Repeated Real Root';
+            tone = 'indigo';
+          } else {
+            const real = (-bNum / (2 * aNum)).toFixed(3);
+            const imag = (Math.sqrt(-disc) / Math.abs(2 * aNum)).toFixed(3);
+            rootsDisplay = `x₁ = ${real} + ${imag}i  ,  x₂ = ${real} − ${imag}i`;
+            nature = '2 Complex Conjugate Roots';
+            tone = 'violet';
+          }
+        }
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+              <div className="text-center py-2 px-4 rounded-xl bg-slate-50 font-mono text-base font-black text-slate-800">
+                {aNum}x² {bNum >= 0 ? '+' : '−'} {Math.abs(bNum)}x {cNum >= 0 ? '+' : '−'} {Math.abs(cNum)} = 0
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <CalcInput label="Coefficient a (x²)" value={aNum} onChange={setANum} />
+                <CalcInput label="Coefficient b (x)" value={bNum} onChange={setBNum} />
+                <CalcInput label="Constant c" value={cNum} onChange={setCNum} />
+              </div>
+            </div>
+            <CalcHero
+              label="Quadratic Roots"
+              value={rootsDisplay}
+              badge={nature}
+              sublabel={`Discriminant Δ = b² − 4ac = ${fmtNum(disc, 4)}`}
+              tone={tone}
+              copyText={rootsDisplay}
+              secondary={[
+                { label: 'Discriminant (Δ)', value: fmtNum(disc, 2) },
+                { label: 'Vertex (h, k)', value: valid ? `(${vertexX.toFixed(2)}, ${vertexY.toFixed(2)})` : '—' },
+                { label: 'Parabola Opens', value: !valid ? '—' : aNum > 0 ? 'Upward (Min)' : 'Downward (Max)' },
+              ]}
+            />
+            <CalcFormulaCard formula="x = (−b ± √(b² − 4ac)) ÷ (2a)" />
+          </div>
+        );
+      })()}
+
+      {preset === 'fraction-calculator' && (() => {
+        const den = bNum === 0 ? 1 : bNum;
+        const g = gcd(aNum, den);
+        const sn = Math.round(aNum / g);
+        const sd = Math.round(den / g);
+        const dec = aNum / den;
+        const whole = Math.trunc(sn / sd);
+        const rem = Math.abs(sn % sd);
+        const mixed = Math.abs(sn) >= Math.abs(sd) && rem !== 0 ? `${whole} ${rem}/${Math.abs(sd)}` : `${sn}/${sd}`;
+
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <CalcInput label="Numerator" value={aNum} onChange={setANum} />
+              <CalcInput label="Denominator" value={bNum} onChange={setBNum} />
+            </div>
+            <CalcHero
+              label="Simplified Fraction"
+              value={`${sn} / ${sd}`}
+              badge={`GCD = ${g}`}
+              sublabel={`Decimal: ${dec.toFixed(6)} · Percentage: ${(dec * 100).toFixed(2)}%`}
+              tone="indigo"
+              copyText={`${sn}/${sd} (${dec.toFixed(4)})`}
+              secondary={[
+                { label: 'Mixed Number', value: mixed },
+                { label: 'Decimal Value', value: dec.toFixed(4) },
+                { label: 'Percentage', value: `${(dec * 100).toFixed(2)}%` },
+              ]}
+            />
+          </div>
+        );
+      })()}
     </ToolShell>
   );
 };

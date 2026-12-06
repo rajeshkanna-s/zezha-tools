@@ -33,6 +33,7 @@ import { usePwa } from '@/hooks/usePwa';
 import { getRecentFiles, RECENT_FILES_EVENT } from '@/services/recentFilesStore';
 import { activityTracker } from '@/services/ActivityTracker';
 import { resolveMenuIcon } from './toolIcons';
+import { deduplicateSearchableTools, rankToolSearch } from './toolSearch';
 
 export interface MenuItem { id: string; label: string; icon: React.FC<{ size?: number; className?: string }>; externalUrl?: string; }
 export interface MenuSection {
@@ -1012,6 +1013,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
 }) => {
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
     const [searchQuery, setSearchQuery] = useState('');
+    const [searchActiveIdx, setSearchActiveIdx] = useState(0);
     const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_W);
     const isDragging = useRef(false);
     const startX = useRef(0);
@@ -1153,28 +1155,61 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
     }, [hiddenIds, domainFilter]);
 
     const allItems = useMemo(() => {
-        return filteredSections.flatMap(section =>
-            section.items.length > 0
-                ? section.items.map(item => ({ ...item, sectionId: section.id }))
-                : [{ id: section.id, label: section.label, icon: section.icon, sectionId: section.id, externalUrl: section.externalUrl }]
-        );
+        const raw: {
+            id: string;
+            label: string;
+            icon: React.FC<{ size?: number; className?: string }>;
+            sectionId: string;
+            sectionLabel: string;
+            externalUrl?: string;
+            meta?: ReturnType<typeof getToolMetadata>;
+        }[] = [];
+        for (const section of filteredSections) {
+            if (section.id === 'home') continue;
+            if (section.items.length > 0) {
+                for (const item of section.items) {
+                    raw.push({
+                        ...item,
+                        sectionId: section.id,
+                        sectionLabel: section.label,
+                        meta: getToolMetadata(item.id),
+                    });
+                }
+            } else {
+                raw.push({
+                    id: section.id,
+                    label: section.label,
+                    icon: section.icon,
+                    sectionId: section.id,
+                    sectionLabel: section.label,
+                    externalUrl: section.externalUrl,
+                    meta: getToolMetadata(section.id),
+                });
+            }
+        }
+        return deduplicateSearchableTools(raw);
     }, [filteredSections]);
 
     const searchResults = useMemo(() => {
-        if (!searchQuery.trim()) return [];
-        const q = searchQuery.toLowerCase().trim();
-        return allItems.filter(item => {
-            if (item.label.toLowerCase().includes(q)) return true;
-            if (item.id.toLowerCase().includes(q)) return true;
-            const meta = getToolMetadata(item.id);
-            if (meta) {
-                if (meta.title.toLowerCase().includes(q)) return true;
-                if (meta.description.toLowerCase().includes(q)) return true;
-                if (meta.keywords.some(k => k.toLowerCase().includes(q))) return true;
-            }
-            return false;
-        });
+        return rankToolSearch(allItems, searchQuery, { limit: 60 });
     }, [searchQuery, allItems]);
+
+    useEffect(() => {
+        setSearchActiveIdx(0);
+    }, [searchQuery]);
+
+    const handleSelectSearchResult = useCallback((item: (typeof allItems)[number]) => {
+        if (item.externalUrl) {
+            window.open(item.externalUrl, '_blank', 'noopener,noreferrer');
+            setSearchQuery('');
+            onClose();
+            return;
+        }
+        onSelectSection(item.sectionId);
+        onSelectTool(item.id, item.sectionId);
+        setSearchQuery('');
+        onClose();
+    }, [onClose, onSelectSection, onSelectTool]);
 
     const handleSectionClick = (section: MenuSection) => {
         if (section.externalUrl) {
@@ -1276,13 +1311,29 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                         <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
                             type="text"
-                            placeholder="Search menus..."
+                            placeholder="Search tools..."
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
-                            className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder:text-slate-400"
+                            onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    setSearchQuery('');
+                                } else if (e.key === 'ArrowDown' && searchResults.length > 0) {
+                                    e.preventDefault();
+                                    setSearchActiveIdx((i) => Math.min(searchResults.length - 1, i + 1));
+                                } else if (e.key === 'ArrowUp' && searchResults.length > 0) {
+                                    e.preventDefault();
+                                    setSearchActiveIdx((i) => Math.max(0, i - 1));
+                                } else if (e.key === 'Enter' && searchResults.length > 0) {
+                                    e.preventDefault();
+                                    const chosen = searchResults[searchActiveIdx] || searchResults[0];
+                                    if (chosen) handleSelectSearchResult(chosen);
+                                }
+                            }}
+                            className="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder:text-slate-400"
                         />
                         {searchQuery ? (
-                            <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
                                 <X size={14} />
                             </button>
                         ) : onOpenCommandPalette && (
@@ -1301,44 +1352,46 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
 
             {/* Search results */}
             {searchQuery.trim() && !collapsed && (
-                <div className="border-b border-slate-100 pb-2 px-1">
+                <div className="border-b border-slate-100 pb-2 px-1 flex-1 overflow-y-auto">
                     {searchResults.length === 0 ? (
-                        <p className="text-xs text-slate-400 text-center py-3">No results found</p>
+                        <p className="text-xs text-slate-400 text-center py-4">No tools found for &ldquo;{searchQuery.trim()}&rdquo;</p>
                     ) : (
-                        searchResults.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = activeTool === item.id || activeSection === item.id;
-                            const meta = getToolMetadata(item.id);
-                            return (
-                                <button
-                                    key={item.id}
-                                    onClick={() => {
-                                        if (item.externalUrl) {
-                                            window.open(item.externalUrl, '_blank', 'noopener,noreferrer');
-                                            setSearchQuery('');
-                                            onClose();
-                                            return;
-                                        }
-                                        onSelectSection(item.sectionId);
-                                        onSelectTool(item.id);
-                                        setSearchQuery('');
-                                        onClose();
-                                    }}
-                                    className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors rounded-md text-left ${isActive ? 'bg-primary/10 text-primary font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}
-                                >
-                                    <Icon size={14} className={`shrink-0 ${isActive ? 'text-primary' : (SECTION_COLORS[item.sectionId]?.text || 'text-slate-400')}`} />
-                                    <div className="flex flex-col min-w-0 flex-1">
-                                        <span className="truncate font-medium flex items-center gap-1.5">
-                                            {item.label}
-                                            {item.externalUrl && <ExternalLink size={10} className="text-slate-400 shrink-0" />}
-                                        </span>
-                                        <span className="text-[10px] text-slate-400 truncate leading-tight">
-                                            {meta?.sectionLabel || item.sectionId}
-                                        </span>
-                                    </div>
-                                </button>
-                            );
-                        })
+                        <>
+                            <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                {searchResults.length} {searchResults.length === 1 ? 'result' : 'results'}
+                            </div>
+                            {searchResults.map((item, idx) => {
+                                const Icon = item.icon;
+                                const isActive = activeTool === item.id || activeSection === item.id;
+                                const isHighlighted = idx === searchActiveIdx;
+                                return (
+                                    <button
+                                        key={`${item.sectionId}-${item.id}`}
+                                        type="button"
+                                        onMouseEnter={() => setSearchActiveIdx(idx)}
+                                        onClick={() => handleSelectSearchResult(item)}
+                                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors rounded-md text-left cursor-pointer ${
+                                            isActive
+                                                ? 'bg-primary/10 text-primary font-semibold'
+                                                : isHighlighted
+                                                ? 'bg-slate-100 text-slate-900'
+                                                : 'text-slate-600 hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        <Icon size={14} className={`shrink-0 ${isActive ? 'text-primary' : (SECTION_COLORS[item.sectionId]?.text || 'text-slate-400')}`} />
+                                        <div className="flex flex-col min-w-0 flex-1">
+                                            <span className="truncate font-medium flex items-center gap-1.5">
+                                                {item.label}
+                                                {item.externalUrl && <ExternalLink size={10} className="text-slate-400 shrink-0" />}
+                                            </span>
+                                            <span className="text-[10px] text-slate-400 truncate leading-tight">
+                                                {item.meta?.sectionLabel || item.sectionLabel}
+                                            </span>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </>
                     )}
                 </div>
             )}

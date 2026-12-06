@@ -1231,6 +1231,7 @@ img[src*="logo.png"] {
 
   .tool-workspace-scale {
     zoom: var(--workspace-zoom, 1.14);
+    width: auto;
     height: calc(100% / var(--workspace-zoom, 1.14));
   }
 }
