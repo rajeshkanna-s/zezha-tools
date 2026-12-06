@@ -16,8 +16,21 @@ import {
     Gift, Clock, Heart, CalendarCheck, GraduationCap,
     Calculator, KeyRound, ClipboardCheck, GitCompare,
     Wallet, Flame, Apple, Activity, Sparkles,
-    FileSignature, Merge, FileImage, ScanText, Scissors, ArrowUpDown, Crop, Trash2
+    FileSignature, Merge, FileImage, ScanText, Scissors, ArrowUpDown, Crop, Trash2,
+    Package, Terminal, Shield
 } from 'lucide-react';
+import { EXTRA_TOOLS_CATALOG } from './extraToolCatalog';
+
+const toDashboardTools = (sectionId: string, icon: React.FC<{ size?: number }>): DashboardTool[] =>
+    EXTRA_TOOLS_CATALOG
+        .filter((t) => t.sectionId === sectionId)
+        .map((t) => ({
+            id: t.id,
+            icon,
+            title: t.label,
+            desc: t.desc,
+            color: t.color,
+        }));
 
 export interface DashboardTool {
     id: string;
@@ -41,6 +54,7 @@ export const CONVERTORS_TOOLS: DashboardTool[] = [
     { id: 'html-to-pdf', icon: Code2, title: 'HTML to PDF', desc: 'Convert HTML code or web pages to PDF', color: 'bg-violet-500' },
     { id: 'crop-pdf', icon: Crop, title: 'Crop PDF', desc: 'Crop margins and resize PDF pages', color: 'bg-pink-500' },
     { id: 'delete-pdf-pages', icon: Trash2, title: 'Delete PDF Pages', desc: 'Remove unwanted pages from your PDF file', color: 'bg-red-500' },
+    ...toDashboardTools('convertors', FileText),
 ];
 
 export const BUSINESS_TAX_TOOLS: DashboardTool[] = [
@@ -89,6 +103,7 @@ export const UTILITIES_TOOLS: DashboardTool[] = [
     { id: 'fire-calculator', icon: Flame, title: 'FIRE Calculator', desc: 'Determine early retirement age & safe withdrawal target', color: 'bg-rose-600' },
     { id: 'fitness-nutrition-planner', icon: Apple, title: 'BMI & Nutrition Planner', desc: 'Calculate BMI, TDEE, macros & log food intake', color: 'bg-rose-500' },
     { id: 'body-fat-calculator', icon: Activity, title: 'Body Fat % Calculator', desc: 'US Navy method — body fat %, fat mass, lean mass & ACE categories', color: 'bg-cyan-600' },
+    ...toDashboardTools('utilities', Calculator),
 ];
 
 export const DEV_TOOLKIT_TOOLS: DashboardTool[] = [
@@ -122,7 +137,18 @@ export const DEV_TOOLKIT_TOOLS: DashboardTool[] = [
     { id: 'dev-regex-tester', icon: Regex, title: 'Regex Tester', desc: 'Test, validate & debug regex patterns with live match highlighting', color: 'bg-emerald-600' },
     { id: 'dev-cron-builder', icon: Clock, title: 'Cron Builder', desc: 'Visual cron expression generator & schedule explainer', color: 'bg-indigo-600' },
     { id: 'dev-code-checker', icon: CheckCircle2, title: 'Code Syntax Checker', desc: 'Check syntax errors & linting for JS, TS, Python, HTML & JSON', color: 'bg-teal-600' },
+    ...toDashboardTools('dev-toolkit', Terminal),
 ];
+
+export const IMAGE_TOOLS: DashboardTool[] = toDashboardTools('image-tools', Image);
+export const MEDIA_TOOLS: DashboardTool[] = toDashboardTools('media-tools', Sparkles);
+export const DATA_TOOLS: DashboardTool[] = toDashboardTools('data-tools', Table2);
+export const TEXT_TOOLS: DashboardTool[] = toDashboardTools('text-tools', Type);
+export const DESIGN_TOOLS: DashboardTool[] = toDashboardTools('design-tools', Palette);
+export const FILE_TOOLS: DashboardTool[] = toDashboardTools('file-tools', Package);
+export const BUSINESS_TOOLS: DashboardTool[] = toDashboardTools('business-tools', Receipt);
+export const SOCIAL_TOOLS: DashboardTool[] = toDashboardTools('social-tools', Globe);
+export const SECURITY_TOOLS: DashboardTool[] = toDashboardTools('security-tools', Shield);
 
 export const RAW_DATA_TOOLS: DashboardTool[] = [
     { id: 'indian-states-cities', icon: Database, title: 'Indian States', desc: 'Downloadable raw data with 36 States/UTs', color: 'bg-indigo-600' },

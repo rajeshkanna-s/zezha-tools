@@ -1,8 +1,37 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { Clock, Copy, Check, RotateCcw } from 'lucide-react';
 
+const MACRO_MAP: Record<string, string> = {
+    '@yearly': '0 0 1 1 *',
+    '@annually': '0 0 1 1 *',
+    '@monthly': '0 0 1 * *',
+    '@weekly': '0 0 * * 0',
+    '@daily': '0 0 * * *',
+    '@midnight': '0 0 * * *',
+    '@hourly': '0 * * * *',
+};
+
+const DOW_NAMES: Record<string, number> = {
+    SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6,
+};
+const MON_NAMES: Record<string, number> = {
+    JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6,
+    JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12,
+};
+
+function expandCronMacros(expr: string): string {
+    const trimmed = expr.trim();
+    return MACRO_MAP[trimmed.toLowerCase()] || trimmed;
+}
+
 /* ── Cron Parser ── */
-function describeCron(parts: string[]): string {
+function describeCron(rawParts: string[]): string {
+    const raw = rawParts.join(' ').trim();
+    if (MACRO_MAP[raw.toLowerCase()]) {
+        const expanded = MACRO_MAP[raw.toLowerCase()].split(/\s+/);
+        return `${raw} (${describeCron(expanded)})`;
+    }
+    const parts = rawParts;
     if (parts.length < 5) return 'Invalid cron expression';
     const pieces: string[] = [];
 
@@ -14,7 +43,9 @@ function describeCron(parts: string[]): string {
     if (hasSeconds && sec && sec !== '*') pieces.push(`At second ${sec}`);
 
     if (m === '*' && h === '*') pieces.push('Every minute');
+    else if (m.startsWith('*/')) pieces.push(`Every ${m.slice(2)} minutes` + (h !== '*' ? ` during hour ${h}` : ''));
     else if (m === '*') pieces.push(`Every minute of hour ${h}`);
+    else if (h.startsWith('*/')) pieces.push(`At minute ${m.padStart(2, '0')} past every ${h.slice(2)} hours`);
     else if (h === '*') pieces.push(`At minute ${m} of every hour`);
     else pieces.push(`At ${h.padStart(2, '0')}:${m.padStart(2, '0')}`);
 
@@ -28,6 +59,7 @@ function describeCron(parts: string[]): string {
     if (dw !== '*' && dw !== '?') {
         const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         const vals = dw.split(',').map(v => {
+            if (v === '1-5') return 'Monday through Friday';
             const n = parseInt(v);
             return n >= 0 && n <= 6 ? days[n] : v;
         });
@@ -40,28 +72,39 @@ function describeCron(parts: string[]): string {
 void describeCron; // keep reference for unused check
 
 function getNextRuns(expression: string, count = 10): Date[] {
-    const parts = expression.trim().split(/\s+/);
+    const expanded = expandCronMacros(expression);
+    const parts = expanded.trim().split(/\s+/);
     if (parts.length < 5 || parts.length > 6) return [];
     const hasSeconds = parts.length === 6;
     const [secStr, minStr, hrStr, domStr, monStr, dowStr] = hasSeconds
         ? parts
         : ['0', ...parts];
 
-    const parseField = (field: string, min: number, max: number): number[] => {
+    const parseToken = (tok: string, map?: Record<string, number>): number => {
+        const upper = tok.trim().toUpperCase();
+        if (map && upper in map) return map[upper];
+        return parseInt(tok, 10);
+    };
+
+    const parseField = (field: string, min: number, max: number, nameMap?: Record<string, number>): number[] => {
         const result: number[] = [];
         for (const part of field.split(',')) {
             if (part === '*' || part === '?') {
                 for (let i = min; i <= max; i++) result.push(i);
             } else if (part.includes('/')) {
                 const [base, step] = part.split('/');
-                const start = base === '*' ? min : parseInt(base);
-                const s = parseInt(step);
-                for (let i = start; i <= max; i += s) result.push(i);
+                const start = base === '*' ? min : parseToken(base, nameMap);
+                const s = parseInt(step, 10);
+                if (!Number.isNaN(start) && s > 0) {
+                    for (let i = start; i <= max; i += s) result.push(i);
+                }
             } else if (part.includes('-')) {
-                const [a, b] = part.split('-').map(Number);
+                const [aRaw, bRaw] = part.split('-');
+                const a = parseToken(aRaw, nameMap);
+                const b = parseToken(bRaw, nameMap);
                 for (let i = a; i <= b; i++) result.push(i);
             } else {
-                result.push(parseInt(part));
+                result.push(parseToken(part, nameMap));
             }
         }
         return result.filter(n => n >= min && n <= max);
@@ -72,13 +115,14 @@ function getNextRuns(expression: string, count = 10): Date[] {
         const minutes = parseField(minStr, 0, 59);
         const hours = parseField(hrStr, 0, 23);
         const doms = parseField(domStr, 1, 31);
-        const months = parseField(monStr, 1, 12);
-        const dows = parseField(dowStr, 0, 6);
+        const months = parseField(monStr, 1, 12, MON_NAMES);
+        const dows = parseField(dowStr, 0, 6, DOW_NAMES).map((d) => (d === 7 ? 0 : d));
 
         const results: Date[] = [];
         const now = new Date();
         const cursor = new Date(now);
         cursor.setMilliseconds(0);
+        if (!hasSeconds) cursor.setSeconds(0);
 
         const maxIterations = 525600; // 1 year in minutes
         let iterations = 0;
@@ -105,59 +149,54 @@ function getNextRuns(expression: string, count = 10): Date[] {
 
 /* ── Presets ── */
 const PRESETS = [
-    { label: 'Every minute', value: '* * * * *' },
     { label: 'Every 5 minutes', value: '*/5 * * * *' },
-    { label: 'Every 15 minutes', value: '*/15 * * * *' },
-    { label: 'Every 30 minutes', value: '*/30 * * * *' },
     { label: 'Every hour', value: '0 * * * *' },
-    { label: 'Every 2 hours', value: '0 */2 * * *' },
-    { label: 'Daily at midnight', value: '0 0 * * *' },
-    { label: 'Daily at 9 AM', value: '0 9 * * *' },
-    { label: 'Daily at 6 PM', value: '0 18 * * *' },
-    { label: 'Weekdays at 9 AM', value: '0 9 * * 1-5' },
+    { label: 'Weekdays at 9:00', value: '0 9 * * 1-5' },
+    { label: 'Sundays at 2:30', value: '30 2 * * 0' },
+    { label: 'First of every month', value: '0 0 1 * *' },
+    { label: 'Every 6 hours', value: '0 */6 * * *' },
+    { label: '1st & 15th at 14:15', value: '15 14 1,15 * *' },
+    { label: 'Daily at midnight (@daily)', value: '@daily' },
+    { label: 'Every minute', value: '* * * * *' },
     { label: 'Weekends at noon', value: '0 12 * * 0,6' },
-    { label: 'Weekly (Sunday midnight)', value: '0 0 * * 0' },
-    { label: 'Monthly (1st at midnight)', value: '0 0 1 * *' },
-    { label: 'Quarterly (Jan/Apr/Jul/Oct)', value: '0 0 1 1,4,7,10 *' },
-    { label: 'Yearly (Jan 1st midnight)', value: '0 0 1 1 *' },
 ];
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const CronExpressionBuilder: React.FC = () => {
-    const [expression, setExpression] = useState('* * * * *');
+    const [expression, setExpression] = useState('0 9 * * 1-5');
     const [sixField, setSixField] = useState(false);
     const [copied, setCopied] = useState(false);
 
     // Visual builder state
-    const [builderMin, setBuilderMin] = useState('*');
-    const [builderHr, setBuilderHr] = useState('*');
+    const [builderMin, setBuilderMin] = useState('0');
+    const [builderHr, setBuilderHr] = useState('9');
     const [builderDom, setBuilderDom] = useState('*');
     const [builderMon, setBuilderMon] = useState('*');
-    const [builderDow, setBuilderDow] = useState('*');
+    const [builderDow, setBuilderDow] = useState('1-5');
     const [builderSec, setBuilderSec] = useState('0');
 
-    const syncFromBuilder = useCallback(() => {
+    const handleFieldChange = useCallback((field: string, value: string) => {
+        const nextVals = {
+            sec: field === 'sec' ? value : builderSec,
+            min: field === 'min' ? value : builderMin,
+            hr: field === 'hr' ? value : builderHr,
+            dom: field === 'dom' ? value : builderDom,
+            mon: field === 'mon' ? value : builderMon,
+            dow: field === 'dow' ? value : builderDow,
+        };
+        if (field === 'sec') setBuilderSec(value);
+        if (field === 'min') setBuilderMin(value);
+        if (field === 'hr') setBuilderHr(value);
+        if (field === 'dom') setBuilderDom(value);
+        if (field === 'mon') setBuilderMon(value);
+        if (field === 'dow') setBuilderDow(value);
         const parts = sixField
-            ? [builderSec, builderMin, builderHr, builderDom, builderMon, builderDow]
-            : [builderMin, builderHr, builderDom, builderMon, builderDow];
+            ? [nextVals.sec, nextVals.min, nextVals.hr, nextVals.dom, nextVals.mon, nextVals.dow]
+            : [nextVals.min, nextVals.hr, nextVals.dom, nextVals.mon, nextVals.dow];
         setExpression(parts.join(' '));
     }, [builderSec, builderMin, builderHr, builderDom, builderMon, builderDow, sixField]);
-
-    const handleFieldChange = useCallback((field: string, value: string) => {
-        switch (field) {
-            case 'sec': setBuilderSec(value); break;
-            case 'min': setBuilderMin(value); break;
-            case 'hr': setBuilderHr(value); break;
-            case 'dom': setBuilderDom(value); break;
-            case 'mon': setBuilderMon(value); break;
-            case 'dow': setBuilderDow(value); break;
-        }
-    }, []);
-
-    // Sync builder to expression after field changes
-    React.useEffect(() => { syncFromBuilder(); }, [syncFromBuilder]);
 
     const description = useMemo(() => {
         const parts = expression.trim().split(/\s+/);
@@ -232,7 +271,19 @@ export const CronExpressionBuilder: React.FC = () => {
 
             {/* 6-field toggle */}
             <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                <input type="checkbox" checked={sixField} onChange={e => setSixField(e.target.checked)} className="accent-purple-600 w-3.5 h-3.5" />
+                <input
+                    type="checkbox"
+                    checked={sixField}
+                    onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSixField(checked);
+                        const parts = checked
+                            ? [builderSec, builderMin, builderHr, builderDom, builderMon, builderDow]
+                            : [builderMin, builderHr, builderDom, builderMon, builderDow];
+                        setExpression(parts.join(' '));
+                    }}
+                    className="accent-purple-600 w-3.5 h-3.5"
+                />
                 <span className="font-semibold">6-field format (with seconds)</span>
             </label>
 

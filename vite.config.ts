@@ -14,6 +14,9 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  worker: {
+    format: 'es',
+  },
   build: {
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
@@ -22,6 +25,15 @@ export default defineConfig({
           if (id.includes('node_modules')) {
             if (id.includes('pdf-lib') || id.includes('pdfjs-dist') || id.includes('jspdf') || id.includes('html2pdf') || id.includes('html2canvas') || id.includes('mammoth')) {
               return 'vendor-pdf-docs';
+            }
+            if (id.includes('docx-preview')) {
+              return 'vendor-docx';
+            }
+            if (id.includes('qrcode') || id.includes('jsqr') || id.includes('jsbarcode')) {
+              return 'vendor-qr-barcodes';
+            }
+            if (id.includes('sql-formatter') || id.includes('js-yaml') || id.includes('marked') || id.includes('dompurify') || id.includes('diff') || id.includes('fflate') || id.includes('gifenc') || id.includes('exifr')) {
+              return 'vendor-syntax-data';
             }
             if (id.includes('xlsx') || id.includes('papaparse')) {
               return 'vendor-sheets';

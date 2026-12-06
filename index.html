@@ -3,14 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Zezha Tools" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Zezha Tools — Free Web Utilities, Calculators & PDF Tools</title>
-    <meta name="description" content="100+ free browser-based web utilities, gold & silver rates (IBJA), loan EMI calculators, GST estimators, PDF converters, and developer tools. 100% private and client-side." />
-    <meta name="keywords" content="gold rate today, emi calculator, gst calculator, image to pdf, pdf compressor, merge pdf, income tax calculator, unit converter, age calculator, developer tools, json formatter, jwt decoder, zezha tools, live gold rates tamil nadu" />
+    <meta name="description" content="620+ free browser-based web utilities, image & PDF tools, LaTeX editor, audio/video editors, gold & silver rates (IBJA), loan EMI calculators, GST estimators, and developer tools. 100% private and client-side." />
+    <meta name="keywords" content="gold rate today, emi calculator, gst calculator, image to pdf, pdf compressor, merge pdf, latex editor, income tax calculator, unit converter, age calculator, developer tools, json formatter, jwt decoder, zezha tools, live gold rates tamil nadu" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-    <meta name="author" content="Zezha Tools" />
-    <meta name="theme-color" content="#1e293b" />
+    <meta name="author" content="RajeshKanna S — ZEZHA Technology" />
+    <meta name="theme-color" content="#4f46e5" />
     <link rel="canonical" href="https://zezhatools.com" />
+
+    <!-- Prevent theme flash on initial load -->
+    <script>
+      (function() {
+        try {
+          var raw = localStorage.getItem('riq-app-preferences');
+          var theme = raw ? (JSON.parse(raw).theme || 'light') : 'light';
+          var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          if (isDark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- Legacy URL Redirect: automatically redirects old ?tool=...&section=... query params to clean modern URLs -->
     <script>
@@ -21,7 +40,7 @@
           var tool = p.get('tool');
           var section = p.get('section');
           if (tool || (section && section !== 'home')) {
-            var standalone = ['home', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice', 'products', 'life-decision-simulator'];
+            var standalone = ['home', 'recent', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice', 'products', 'life-decision-simulator', 'career-tools', 'contact', 'privacy', 'settings'];
             var target = null;
             if (tool) {
               if (standalone.indexOf(tool) !== -1) {
@@ -46,14 +65,14 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Zezha Tools" />
     <meta property="og:title" content="Zezha Tools — Free Web Utilities, Calculators & PDF Tools" />
-    <meta property="og:description" content="100+ free browser-based web utilities, gold & silver rates (IBJA), loan EMI calculators, GST estimators, PDF converters, and developer tools." />
+    <meta property="og:description" content="620+ free browser-based web utilities, image & PDF tools, LaTeX editor, audio/video editors, gold & silver rates (IBJA), loan EMI calculators, GST estimators, and developer tools." />
     <meta property="og:url" content="https://zezhatools.com" />
     <meta property="og:image" content="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Zezha Tools — Free Web Utilities, Calculators & PDF Tools" />
-    <meta name="twitter:description" content="100+ free browser-based web utilities, gold & silver rates (IBJA), loan EMI calculators, GST estimators, PDF converters, and developer tools." />
+    <meta name="twitter:description" content="620+ free browser-based web utilities, image & PDF tools, LaTeX editor, audio/video editors, gold & silver rates (IBJA), loan EMI calculators, GST estimators, and developer tools." />
     <meta name="twitter:image" content="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png" />
 
     <!-- Global JSON-LD Schema -->
@@ -66,15 +85,17 @@
       "alternateName": ["ZEZHA", "ZEZHA Tools", "Zezha Tech"],
       "url": "https://zezha.in",
       "logo": "https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png",
-      "description": "ZEZHA Technology Private Limited is a registered Indian software and digital products company, creator of ZEZHA Tools and modern SaaS solutions.",
+      "description": "ZEZHA Technology Private Limited is a registered Indian software and digital products company, founder RajeshKanna S, creator of ZEZHA Tools and modern SaaS solutions.",
       "sameAs": [
         "https://zezhatools.com",
         "https://zezha.in",
         "https://zezhatalent.in",
+        "https://rajeshkanna.in/",
+        "https://github.com/rajeshkanna-s",
+        "https://www.linkedin.com/in/rajeshkanna-s",
         "https://www.linkedin.com/company/zezha-technology",
         "https://www.instagram.com/zezhatools",
-        "https://twitter.com/zezha_tech",
-        "https://github.com/zezha"
+        "https://twitter.com/zezha_tech"
       ]
     }
     </script>
@@ -88,7 +109,7 @@
       "publisher": {
         "@id": "https://zezha.in/#organization"
       },
-      "description": "100+ free browser-based web utilities, calculators, PDF tools, and developer utilities.",
+      "description": "620+ free browser-based web utilities, calculators, PDF & LaTeX tools, and developer utilities.",
       "potentialAction": {
         "@type": "SearchAction",
         "target": "https://zezhatools.com/?search={search_term_string}",

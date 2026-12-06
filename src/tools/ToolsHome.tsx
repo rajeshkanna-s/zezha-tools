@@ -1,19 +1,41 @@
-import React, { useState, useMemo } from 'react';
-import { Search, Sparkles, ArrowRight, Star, Zap, CreditCard, PiggyBank, Calendar, Percent, FileSpreadsheet, BarChart3, Receipt, Image, Globe, ExternalLink, ShieldCheck } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { Search, Sparkles, ArrowRight, Star, Zap, CreditCard, PiggyBank, Calendar, Percent, FileSpreadsheet, BarChart3, Receipt, Image, Globe, ExternalLink, ShieldCheck, Clock, FolderClock, File as FileIcon } from 'lucide-react';
 import { MENU_SECTIONS } from './ToolsSidebar';
 import { useCustomTools } from '@/hooks/useCustomTools';
 import { useFavouriteTools } from '@/hooks/useFavouriteTools';
 import { getToolMetadata } from '@/services/toolMetadata';
+import { activityTracker } from '@/services/ActivityTracker';
+import { getRecentFiles, RECENT_FILES_EVENT, type RecentFileMeta } from '@/services/recentFilesStore';
 
 interface ToolsHomeProps {
-  onSelectTool: (tool: string) => void;
+  onSelectTool: (tool: string, sectionId?: string) => void;
   onSelectSection: (section: string) => void;
 }
 
 export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSection }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const { hiddenIds } = useCustomTools();
   const { favouriteIds, toggleFavourite } = useFavouriteTools();
+  const [recentFiles, setRecentFiles] = useState<RecentFileMeta[]>(() => getRecentFiles());
+  const [recentTools, setRecentTools] = useState(() => activityTracker.getStats().recentActivity);
+
+  const refreshHistory = useCallback(() => {
+    setRecentFiles(getRecentFiles());
+    setRecentTools(activityTracker.getStats().recentActivity);
+  }, []);
+
+  useEffect(() => {
+    refreshHistory();
+    window.addEventListener(RECENT_FILES_EVENT, refreshHistory);
+    window.addEventListener('riq-activity-changed', refreshHistory);
+    window.addEventListener('storage', refreshHistory);
+    return () => {
+      window.removeEventListener(RECENT_FILES_EVENT, refreshHistory);
+      window.removeEventListener('riq-activity-changed', refreshHistory);
+      window.removeEventListener('storage', refreshHistory);
+    };
+  }, [refreshHistory]);
 
   // Filter out hidden sections/items
   const visibleSections = useMemo(() => {
@@ -25,12 +47,15 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
     }).filter(Boolean) as typeof MENU_SECTIONS;
   }, [hiddenIds]);
 
-  // Flattened list of all visible tools for searching
+  // Flattened deduplicated list of all visible tools for searching
   const allVisibleTools = useMemo(() => {
+    const seen = new Set<string>();
     const list: { id: string; label: string; icon: React.FC<any>; sectionId: string; sectionLabel: string }[] = [];
     visibleSections.forEach(section => {
       if (section.items.length > 0) {
         section.items.forEach(item => {
+          if (seen.has(item.id)) return;
+          seen.add(item.id);
           list.push({
             id: item.id,
             label: item.label,
@@ -39,7 +64,8 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
             sectionLabel: section.label
           });
         });
-      } else {
+      } else if (!seen.has(section.id)) {
+        seen.add(section.id);
         // Standalone section
         list.push({
           id: section.id,
@@ -85,7 +111,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
 
   const handleNavigate = (sectionId: string, toolId: string) => {
     onSelectSection(sectionId);
-    onSelectTool(toolId);
+    onSelectTool(toolId, sectionId);
   };
 
   return (
@@ -132,7 +158,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                 const isFav = favouriteIds.includes(tool.id);
                 return (
                   <div
-                    key={tool.id}
+                    key={`${tool.sectionId}-${tool.id}`}
                     className="group bg-white rounded-2xl border border-slate-200/60 p-4 shadow-sm hover:shadow-md hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
                   >
                     <div className="space-y-3">
@@ -207,28 +233,108 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
             </div>
           </div>
 
+          {/* Local History Strip: Recently Used Tools & Recent Files */}
+          {(recentTools.length > 0 || recentFiles.length > 0) && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
+                <div className="flex items-center gap-2 text-slate-800 font-extrabold text-lg">
+                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/50 flex items-center justify-center text-indigo-600">
+                    <Clock size={16} />
+                  </div>
+                  <h2>Recent History</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectSection('recent')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  <span>View all</span>
+                  <ArrowRight size={12} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {recentFiles.slice(0, 4).map((rf) => (
+                  <button
+                    key={rf.id}
+                    type="button"
+                    onClick={() => rf.toolId ? handleNavigate(rf.sectionId || 'utilities', rf.toolId) : onSelectSection('recent')}
+                    className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200/70 hover:border-primary/30 shadow-2xs text-left transition-all cursor-pointer group"
+                  >
+                    {rf.thumbnail ? (
+                      <img src={rf.thumbnail} alt="" className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0" />
+                    ) : (
+                      <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <FileIcon size={16} />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-slate-800 group-hover:text-primary truncate">{rf.name}</div>
+                      <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                        {rf.toolLabel || 'Local file'} · {(rf.size / 1024).toFixed(1)} KB
+                      </div>
+                    </div>
+                  </button>
+                ))}
+                {recentTools.slice(0, Math.max(0, 8 - Math.min(4, recentFiles.length))).map((ev, i) => {
+                  const matched = allVisibleTools.find((t) => t.id === ev.toolId);
+                  const TIcon = matched?.icon || FolderClock;
+                  return (
+                    <button
+                      key={`${ev.toolId}-${ev.timestamp}-${i}`}
+                      type="button"
+                      onClick={() => handleNavigate(ev.sectionId || matched?.sectionId || 'utilities', ev.toolId)}
+                      className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200/70 hover:border-primary/30 shadow-2xs text-left transition-all cursor-pointer group"
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200/60 text-indigo-600 flex items-center justify-center shrink-0">
+                        <TIcon size={16} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold text-slate-800 group-hover:text-primary truncate">
+                          {ev.toolName || matched?.label || ev.toolId}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                          {ev.sectionName || matched?.sectionLabel || 'Recently used'}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Main Grid: Grouped Sections */}
           {visibleSections.map(section => {
             const SectionIcon = section.icon;
+            const isLarge = section.items.length > 12;
+            const isExpanded = Boolean(expandedSections[section.id]);
+            const shownItems = isLarge && !isExpanded ? section.items.slice(0, 8) : section.items;
             return (
-              <div key={section.id} className="space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div key={section.id} className="space-y-4 content-auto">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
                   <div className="flex items-center gap-2 text-slate-800 font-extrabold text-lg">
                     <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/50 flex items-center justify-center text-slate-600">
                       <SectionIcon size={16} />
                     </div>
                     <h2>{section.label}</h2>
                   </div>
-                  {section.items.length > 0 && (
-                    <span className="text-xs text-slate-400 font-medium bg-slate-50 px-2 py-0.5 rounded-full border border-slate-100">
-                      {section.items.length} {section.items.length === 1 ? 'tool' : 'tools'}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {section.items.length > 0 && (
+                      <button
+                        onClick={() => onSelectSection(section.id)}
+                        className="text-xs text-slate-500 hover:text-primary font-medium bg-slate-50 hover:bg-primary/5 px-2.5 py-0.5 rounded-full border border-slate-100 transition-colors"
+                      >
+                        {section.items.length} {section.items.length === 1 ? 'tool' : 'tools'}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {section.items.length > 0 ? (
+                  <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {section.items.map(item => {
+                    {shownItems.map(item => {
                       const ToolIcon = item.icon;
                       const isFav = favouriteIds.includes(item.id);
                       return (
@@ -264,6 +370,18 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                       );
                     })}
                   </div>
+                  {isLarge && (
+                    <div className="flex justify-center pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedSections(prev => ({ ...prev, [section.id]: !isExpanded }))}
+                        className="px-4 py-1.5 text-xs font-semibold text-primary bg-primary/5 hover:bg-primary/10 border border-primary/15 rounded-full transition-colors"
+                      >
+                        {isExpanded ? 'Show fewer' : `Show all ${section.items.length} ${section.label} tools`}
+                      </button>
+                    </div>
+                  )}
+                  </>
                 ) : (
                   /* Standalone tool card e.g. govt-scheme-finder */
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -358,11 +476,40 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2 px-2">
-          <p>© {new Date().getFullYear()} ZEZHA Technology Private Limited. All rights reserved.</p>
-          <div className="flex items-center gap-4 text-xs font-medium text-slate-500">
-            <span>Client-Side Privacy First</span>
+          <p>© {new Date().getFullYear()} ZEZHA Technology Private Limited. Built by RajeshKanna S.</p>
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-slate-500">
+            <a
+              href="/contact"
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectSection('contact');
+              }}
+              className="hover:text-primary transition-colors"
+            >
+              Contact
+            </a>
             <span>•</span>
-            <span>Zero Data Storage</span>
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectSection('privacy');
+              }}
+              className="hover:text-primary transition-colors"
+            >
+              Privacy Center
+            </a>
+            <span>•</span>
+            <a
+              href="/settings"
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectSection('settings');
+              }}
+              className="hover:text-primary transition-colors"
+            >
+              Settings
+            </a>
             <span>•</span>
             <span className="text-primary font-semibold">ZEZHA Tools</span>
           </div>

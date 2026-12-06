@@ -1,13 +1,19 @@
 import React, { useState, useRef, useEffect, Suspense } from 'react';
-import { Menu, ArrowLeft, LayoutGrid, Image as ImageIcon, Video, ArrowUpRight, Receipt, ExternalLink, Brain } from 'lucide-react';
+import { Menu, ArrowLeft, LayoutGrid, Image as ImageIcon, Video, ArrowUpRight, Receipt, ExternalLink, Brain, Search } from 'lucide-react';
 import { ToolsLayout } from './ToolsLayout';
 import { ToolsSidebar, MENU_SECTIONS } from './ToolsSidebar';
 import { useCustomTools } from '@/hooks/useCustomTools';
+import { useAppPreferences } from '@/hooks/useAppPreferences';
 import { activityTracker } from '@/services/ActivityTracker';
 import { ToolsHome } from './ToolsHome';
 import { SectionDashboard } from './SectionDashboard';
 import { ToolsDomainLanding, TOOL_DOMAINS } from './ToolsDomainLanding';
-import { CONVERTORS_TOOLS, BUSINESS_TAX_TOOLS, LOANS_EMI_TOOLS, INVESTMENTS_TOOLS, UTILITIES_TOOLS, DEV_TOOLKIT_TOOLS, RAW_DATA_TOOLS } from './dashboardData';
+import { CommandPalette } from './CommandPalette';
+import { EXTRA_TOOL_COMPONENTS } from './extraToolRegistry';
+import {
+  CONVERTORS_TOOLS, BUSINESS_TAX_TOOLS, LOANS_EMI_TOOLS, INVESTMENTS_TOOLS, UTILITIES_TOOLS, DEV_TOOLKIT_TOOLS, RAW_DATA_TOOLS,
+  IMAGE_TOOLS, MEDIA_TOOLS, DATA_TOOLS, TEXT_TOOLS, DESIGN_TOOLS, FILE_TOOLS, BUSINESS_TOOLS, SOCIAL_TOOLS, SECURITY_TOOLS,
+} from './dashboardData';
 import { getToolMetadata } from '@/services/toolMetadata';
 
 const LifeDecisionSimulatorPage = React.lazy(() => import('./life-decision/LifeDecisionSimulatorPage').then(m => ({ default: m.LifeDecisionSimulatorPage })));
@@ -77,8 +83,15 @@ import { DtiCalculator } from './calculators/DtiCalculator';
 import { LtvCalculator } from './calculators/LtvCalculator';
 import { StandardCalculator } from './calculators/StandardCalculator';
 
-// Global Settings & Profile
+// Global Settings, Profile & Static Portal Pages
 import { GlobalSettings } from './settings/GlobalSettings';
+import { ContactPage } from './pages/ContactPage';
+import { PrivacyCenterPage } from './pages/PrivacyCenterPage';
+import { CareerPage } from './pages/CareerPage';
+import { RecentHistoryPage } from './pages/RecentHistoryPage';
+import { recordRecentFile } from '@/services/recentFilesStore';
+import { isChunkLoadError, recoverFromStaleChunk } from '@/utils/chunkRecovery';
+import type { DashboardTool } from './dashboardData';
 
 // Developer Toolkit (Lazy Loaded)
 const JsonFormatter = React.lazy(() => import('./dev-toolkit/JsonFormatter').then(m => ({ default: m.JsonFormatter })));
@@ -166,6 +179,8 @@ interface ToolsPortalProps {
 }
 
 export const TOOL_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  // Extended client-side suite (505+ tools across all categories; overridden below if ID matches existing core tool)
+  ...EXTRA_TOOL_COMPONENTS,
   // Get Img/Video
   'image-downloader': ImageSearchDownloader,
   'video-downloader': VideoSearchDownloader,
@@ -230,7 +245,22 @@ export const TOOL_COMPONENTS: Record<string, React.ComponentType<any>> = {
   'event-page-creator': EventPageCreatorPage,
   'logo-creator': LogoCreatorPage,
   'life-decision-simulator': LifeDecisionSimulatorPage,
+  // Convertors & PDF Aliases
+  'image-compress': CompressImage,
+  'images-to-pdf': ImageToPdf,
+  'pdf-to-images': PdfToImage,
+  'pdf-editor': EditPdf,
+  'pdf-delete-pages': DeletePdfPages,
+  'pdf-organizer': OrganizePdf,
   // Developer Toolkit
+  'diff-checker': CodeDiffChecker,
+  'text-diff': TextDiffChecker,
+  'base64': Base64Tool,
+  'url-encoder': UrlEncoderDecoder,
+  'timestamp-converter': UnixTimestampConverter,
+  'cron-helper': CronExpressionBuilder,
+  'json-path': JsonPathFinder,
+  'json-flatten': JsonFlattener,
   'dev-json-formatter': JsonFormatter,
   'dev-json-minifier': JsonMinifier,
   'dev-json-validator': JsonValidator,
@@ -293,20 +323,39 @@ export const TOOL_COMPONENTS: Record<string, React.ComponentType<any>> = {
   'statutory-due-dates': RawDataStatutoryDueDates,
 };
 
-// Error Boundary to catch runtime crashes in tool components
-class ToolErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
-  constructor(props: { children: React.ReactNode }) { super(props); this.state = { error: null }; }
+// Error Boundary to catch runtime crashes in tool components (with auto-recovery on stale chunk mismatch)
+class ToolErrorBoundary extends React.Component<{ children: React.ReactNode; targetPath?: string }, { error: Error | null }> {
+  constructor(props: { children: React.ReactNode; targetPath?: string }) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error) {
+    if (isChunkLoadError(error)) {
+      void recoverFromStaleChunk(this.props.targetPath);
+    }
+  }
   render() {
     if (this.state.error) {
+      const chunkErr = isChunkLoadError(this.state.error);
       return (
         <div style={{ padding: 32, textAlign: 'center' }}>
-          <h3 style={{ color: '#dc2626', fontWeight: 700, fontSize: 16, marginBottom: 8 }}>Tool failed to load</h3>
+          <h3 style={{ color: '#dc2626', fontWeight: 700, fontSize: 16, marginBottom: 8 }}>
+            {chunkErr ? 'App updated — refreshing tool' : 'Tool failed to load'}
+          </h3>
           <pre style={{ background: '#fef2f2', color: '#991b1b', padding: 12, borderRadius: 8, fontSize: 12, textAlign: 'left', overflow: 'auto', maxHeight: 200 }}>
             {this.state.error.message}{'\n'}{this.state.error.stack}
           </pre>
-          <button onClick={() => this.setState({ error: null })} style={{ marginTop: 12, padding: '6px 16px', background: '#6366f1', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
-            Retry
+          <button
+            onClick={() => {
+              if (chunkErr) {
+                void recoverFromStaleChunk(this.props.targetPath).then((reloaded) => {
+                  if (!reloaded) window.location.reload();
+                });
+              } else {
+                this.setState({ error: null });
+              }
+            }}
+            style={{ marginTop: 12, padding: '6px 16px', background: '#6366f1', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+          >
+            {chunkErr ? 'Reload Page' : 'Retry'}
           </button>
         </div>
       );
@@ -334,7 +383,7 @@ function parseCurrentRoute(): { sectionId: string; toolId: string | null } {
   const pathname = window.location.pathname.replace(/^\/+|\/+$/g, '');
   const segments = pathname ? pathname.split('/') : [];
 
-  const standaloneSections = ['home', 'learn-ai', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice', 'products', 'life-decision-simulator'];
+  const standaloneSections = ['home', 'recent', 'learn-ai', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice', 'products', 'life-decision-simulator', 'contact', 'privacy', 'settings'];
 
   // 1. Two segments: e.g. /investments/precious-metals-calculator or /tools/precious-metals-calculator
   if (segments.length >= 2) {
@@ -389,12 +438,12 @@ function parseCurrentRoute(): { sectionId: string; toolId: string | null } {
 
 // Compute the clean target URL pathname
 function getTargetUrl(sectionId: string, toolId: string | null): string {
-  const standaloneSections = ['home', 'learn-ai', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice', 'products', 'life-decision-simulator'];
+  const standaloneSections = ['home', 'recent', 'learn-ai', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice', 'products', 'life-decision-simulator', 'contact', 'privacy', 'settings'];
   if (toolId) {
     if (standaloneSections.includes(toolId)) {
       return `/${toolId}`;
     }
-    const sec = TOOL_TO_SECTION[toolId]?.sectionId || (sectionId !== 'home' ? sectionId : 'tools');
+    const sec = (sectionId && sectionId !== 'home' ? sectionId : null) || TOOL_TO_SECTION[toolId]?.sectionId || 'tools';
     return `/${sec}/${toolId}`;
   }
   if (sectionId && sectionId !== 'home') {
@@ -408,8 +457,21 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
   const [activeTool, setActiveTool] = useState<string | null>(initialRoute.toolId);
   const [activeSection, setActiveSection] = useState<string>(initialRoute.sectionId);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const { hiddenIds } = useCustomTools();
+  useAppPreferences();
   const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false);
 
@@ -444,7 +506,9 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
   // ── Dynamic SEO Title, Meta Description, Keywords, Canonical & Schema.org JSON-LD ──
   useEffect(() => {
     const targetUrl = getTargetUrl(activeSection, activeTool);
-    const fullCanonicalUrl = `https://zezhatools.com${targetUrl === '/' ? '' : targetUrl}`;
+    const activeToolMeta = activeTool ? getToolMetadata(activeTool) : undefined;
+    const canonicalPath = activeToolMeta?.url || targetUrl;
+    const fullCanonicalUrl = `https://zezhatools.com${canonicalPath === '/' ? '' : canonicalPath}`;
 
     const setMetaTag = (attr: 'name' | 'property', key: string, content: string) => {
       let el = document.querySelector(`meta[${attr}="${key}"]`);
@@ -536,14 +600,42 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
       scriptTag.textContent = JSON.stringify(schemaData);
 
     } else if (activeSection && activeSection !== 'home') {
+      const staticPageMeta: Record<string, { title: string; desc: string; keywords: string }> = {
+        contact: {
+          title: 'Contact RajeshKanna S & ZEZHA Technology — Zezha Tools',
+          desc: 'Get in touch with RajeshKanna S and ZEZHA Technology for bug reports, tool requests, engineering collaboration, or Zezha Tools feedback.',
+          keywords: 'rajeshkanna s, zezha technology, contact zezha tools, portfolio, github, linkedin',
+        },
+        recent: {
+          title: 'Recent Activity & Local File History — Zezha Tools',
+          desc: 'Access recently used tools and recent file history stored strictly in localStorage and IndexedDB inside your browser.',
+          keywords: 'recent files, local history, indexeddb, zezha tools history, client-side tools',
+        },
+        privacy: {
+          title: 'Privacy Center — Zezha Tools',
+          desc: 'How Zezha Tools processes files locally inside your browser with WebAssembly, Canvas, Web Workers, IndexedDB, and zero server uploads.',
+          keywords: 'zezha tools privacy, client-side processing, local browser storage, indexeddb, zero upload',
+        },
+        settings: {
+          title: 'Settings — Zezha Tools',
+          desc: 'Customize Light/Dark/System theme, recent files, IndexedDB copies, sidebar layout, locale formats, backups, and tool availability in Zezha Tools.',
+          keywords: 'zezha tools settings, dark mode, recent files, indexeddb storage, backup',
+        },
+        'career-tools': {
+          title: 'Career & Talent Tools — Zezha Tools',
+          desc: 'Explore developer career opportunities on Zezha Talent and build clean technical CVs or signatures directly inside your browser.',
+          keywords: 'zezha talent, tech careers, latex cv builder, developer resume tools, zezha tools',
+        },
+      };
       const sectionMeta = MENU_SECTIONS.find(s => s.id === activeSection);
-      const title = sectionMeta ? `${sectionMeta.label} Tools & Calculators — Zezha Tools` : `${activeSection} — Zezha Tools`;
+      const customMeta = staticPageMeta[activeSection];
+      const title = customMeta?.title || (sectionMeta ? `${sectionMeta.label} Tools & Calculators — Zezha Tools` : `${activeSection} — Zezha Tools`);
       document.title = title;
 
-      const desc = `Explore free online ${sectionMeta?.label || activeSection} utilities, calculators, and tools on Zezha Tools. 100% private, browser-based tools with zero data uploaded.`;
+      const desc = customMeta?.desc || `Explore free online ${sectionMeta?.label || activeSection} utilities, calculators, and tools on Zezha Tools. 100% private, browser-based tools with zero data uploaded.`;
       setMetaTag('name', 'description', desc);
 
-      const keywords = `${sectionMeta?.label || activeSection}, online calculators, web utilities, free tools, zezha tools`;
+      const keywords = customMeta?.keywords || `${sectionMeta?.label || activeSection}, online calculators, web utilities, free tools, zezha tools`;
       setMetaTag('name', 'keywords', keywords);
 
       setMetaTag('property', 'og:title', title);
@@ -551,9 +643,11 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
       setMetaTag('property', 'og:url', fullCanonicalUrl);
       setMetaTag('property', 'og:type', 'website');
       setMetaTag('property', 'og:site_name', 'Zezha Tools');
+      setMetaTag('property', 'og:image', 'https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png');
 
       setMetaTag('name', 'twitter:title', title);
       setMetaTag('name', 'twitter:description', desc);
+      setMetaTag('name', 'twitter:image', 'https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png');
 
       // Cleanup tool-specific schema on category page
       const scriptTag = document.getElementById('tool-structured-data');
@@ -561,13 +655,17 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
 
     } else {
       document.title = "Zezha Tools — Free Web Utilities, Calculators & PDF Tools";
-      const desc = "100+ free browser-based web utilities, gold & silver rates (IBJA), loan EMI calculators, GST estimators, PDF converters, and developer tools. 100% private and client-side.";
+      const desc = "620+ free browser-based web utilities, image & PDF tools, LaTeX editor, audio/video studios, gold & silver rates (IBJA), loan EMI calculators, GST estimators, and developer tools. 100% private and client-side.";
       setMetaTag('name', 'description', desc);
-      setMetaTag('name', 'keywords', "gold rate today, emi calculator, gst calculator, image to pdf, pdf compressor, merge pdf, income tax calculator, unit converter, age calculator, developer tools, json formatter, jwt decoder, zezha tools");
+      setMetaTag('name', 'keywords', "gold rate today, emi calculator, gst calculator, image to pdf, pdf compressor, merge pdf, latex editor, income tax calculator, unit converter, age calculator, developer tools, json formatter, jwt decoder, zezha tools");
 
       setMetaTag('property', 'og:title', "Zezha Tools — Free Web Utilities, Calculators & PDF Tools");
       setMetaTag('property', 'og:description', desc);
       setMetaTag('property', 'og:url', fullCanonicalUrl);
+      setMetaTag('property', 'og:image', 'https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png');
+      setMetaTag('name', 'twitter:title', "Zezha Tools — Free Web Utilities, Calculators & PDF Tools");
+      setMetaTag('name', 'twitter:description', desc);
+      setMetaTag('name', 'twitter:image', 'https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png');
 
       const scriptTag = document.getElementById('tool-structured-data');
       if (scriptTag) scriptTag.remove();
@@ -590,6 +688,50 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
     }
   }, [activeTool, activeSection]);
 
+  // Globally capture any files opened/dropped across any tool into local Recent Files history
+  useEffect(() => {
+    const container = contentRef.current;
+    if (!container) return;
+
+    const recordFilesList = (files: FileList | null | undefined) => {
+      if (!files || files.length === 0) return;
+      if (activeSection === 'settings' || activeTool === 'global-settings') return;
+      const resolvedId = activeTool || (activeSection !== 'home' ? activeSection : undefined);
+      const resolvedLabel = resolvedId
+        ? (MENU_SECTIONS.flatMap((s) => s.items).find((i) => i.id === resolvedId)?.label ||
+           MENU_SECTIONS.find((s) => s.id === resolvedId)?.label ||
+           resolvedId)
+        : undefined;
+      Array.from(files)
+        .slice(0, 3)
+        .forEach((f) => {
+          void recordRecentFile(f, {
+            toolId: resolvedId,
+            toolLabel: resolvedLabel,
+            sectionId: activeSection !== 'home' ? activeSection : undefined,
+          });
+        });
+    };
+
+    const onFileChange = (e: Event) => {
+      const target = e.target;
+      if (target instanceof HTMLInputElement && target.type === 'file') {
+        recordFilesList(target.files);
+      }
+    };
+
+    const onFileDrop = (e: DragEvent) => {
+      recordFilesList(e.dataTransfer?.files);
+    };
+
+    container.addEventListener('change', onFileChange, true);
+    container.addEventListener('drop', onFileDrop, true);
+    return () => {
+      container.removeEventListener('change', onFileChange, true);
+      container.removeEventListener('drop', onFileDrop, true);
+    };
+  }, [activeTool, activeSection]);
+
   // ── Auto-select tool from global search ──
   useEffect(() => {
     if (pendingToolSelect) {
@@ -599,21 +741,22 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
     }
   }, [pendingToolSelect, onPendingToolConsumed]);
 
-  const handleSelectTool = (toolId: string) => {
-    const standaloneSections = ['home', 'products', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice'];
+  const handleSelectTool = (toolId: string, preferredSectionId?: string) => {
+    const standaloneSections = ['home', 'recent', 'products', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice', 'contact', 'privacy', 'settings'];
     if (standaloneSections.includes(toolId)) {
       handleSelectSection(toolId);
       return;
     }
 
     const sectionInfo = TOOL_TO_SECTION[toolId];
-    if (sectionInfo) {
-      setActiveSection(sectionInfo.sectionId);
+    const resolvedSectionId = preferredSectionId || sectionInfo?.sectionId;
+    if (resolvedSectionId) {
+      setActiveSection(resolvedSectionId);
     }
     setActiveTool(toolId);
 
     const toolMeta = MENU_SECTIONS.flatMap(s => s.items).find(i => i.id === toolId);
-    activityTracker.trackUsage(toolId, toolMeta?.label || toolId, sectionInfo?.sectionId, sectionInfo?.sectionLabel);
+    activityTracker.trackUsage(toolId, toolMeta?.label || toolId, resolvedSectionId, sectionInfo?.sectionLabel);
   };
 
   const handleSelectSection = (sectionId: string) => {
@@ -621,13 +764,40 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
     setActiveTool(null);
   };
 
+  const buildSectionTools = (sectionId: string, baseTools: DashboardTool[]): DashboardTool[] => {
+    const baseById = new Map(baseTools.map(t => [t.id, t]));
+    const sec = MENU_SECTIONS.find(s => s.id === sectionId);
+    if (!sec || sec.items.length === 0) return baseTools;
+    const palette = ['bg-indigo-500', 'bg-violet-500', 'bg-blue-600', 'bg-emerald-600', 'bg-teal-500', 'bg-rose-500', 'bg-amber-500', 'bg-cyan-600'];
+    const merged: DashboardTool[] = sec.items.map((item, idx) => {
+      const existing = baseById.get(item.id);
+      if (existing) return existing;
+      const meta = getToolMetadata(item.id);
+      return {
+        id: item.id,
+        icon: item.icon,
+        title: item.label,
+        desc: meta?.description || `${sec.label} utility running locally in your browser`,
+        color: palette[idx % palette.length],
+      };
+    });
+    return merged;
+  };
+
   const renderContent = () => {
+    if (activeTool === 'global-settings') {
+      return <GlobalSettings onNavigateSection={handleSelectSection} />;
+    }
+    if (activeTool === 'zezha-talent-career' || activeSection === 'career-tools') {
+      return <CareerPage onNavigateSection={handleSelectSection} onSelectTool={handleSelectTool} />;
+    }
+
     if (activeTool && TOOL_COMPONENTS[activeTool]) {
       const ToolComponent = TOOL_COMPONENTS[activeTool] as any;
       return (
         <div key={activeTool} className="flex flex-col h-full">
           <div className="flex-1 overflow-y-auto">
-            <ToolErrorBoundary>
+            <ToolErrorBoundary targetPath={getTargetUrl(activeSection, activeTool)}>
               <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading...</div>}>
                 <ToolComponent />
               </Suspense>
@@ -641,17 +811,35 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
       case 'home':
         return <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />;
       case 'convertors':
-        return <SectionDashboard sectionId="convertors" title="Convertors & PDF Tools" subtitle="Fast, secure, browser-based document utilities" tools={CONVERTORS_TOOLS} onSelectTool={handleSelectTool} />;
+        return <SectionDashboard sectionId="convertors" title="Convertors & PDF Tools" subtitle="Fast, secure, browser-based document utilities" tools={buildSectionTools('convertors', CONVERTORS_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'convertors')} />;
       case 'business-tax':
-        return <SectionDashboard sectionId="business-tax" title="Business & Tax Calculators" subtitle="Accurate Indian tax estimation & business valuation" tools={BUSINESS_TAX_TOOLS} onSelectTool={handleSelectTool} />;
+        return <SectionDashboard sectionId="business-tax" title="Business & Tax Calculators" subtitle="Accurate Indian tax estimation & business valuation" tools={BUSINESS_TAX_TOOLS} onSelectTool={(t) => handleSelectTool(t, 'business-tax')} />;
       case 'loans-emi':
-        return <SectionDashboard sectionId="loans-emi" title="Loans & EMI Calculators" subtitle="Smart debt planning, EMI & loan comparisons" tools={LOANS_EMI_TOOLS} onSelectTool={handleSelectTool} />;
+        return <SectionDashboard sectionId="loans-emi" title="Loans & EMI Calculators" subtitle="Smart debt planning, EMI & loan comparisons" tools={LOANS_EMI_TOOLS} onSelectTool={(t) => handleSelectTool(t, 'loans-emi')} />;
       case 'investments':
-        return <SectionDashboard sectionId="investments" title="Investments & Wealth" subtitle="Live IBJA gold & silver rates, SIP, FD & RD calculators" tools={INVESTMENTS_TOOLS} onSelectTool={handleSelectTool} />;
+        return <SectionDashboard sectionId="investments" title="Investments & Wealth" subtitle="Live IBJA gold & silver rates, SIP, FD & RD calculators" tools={INVESTMENTS_TOOLS} onSelectTool={(t) => handleSelectTool(t, 'investments')} />;
       case 'utilities':
-        return <SectionDashboard sectionId="utilities" title="Daily Utilities" subtitle="Universal unit converters, currency & productivity tools" tools={UTILITIES_TOOLS} onSelectTool={handleSelectTool} />;
+        return <SectionDashboard sectionId="utilities" title="Daily Utilities" subtitle="Universal unit converters, currency & productivity tools" tools={buildSectionTools('utilities', UTILITIES_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'utilities')} />;
       case 'dev-toolkit':
-        return <SectionDashboard sectionId="dev-toolkit" title="Developer Toolkit" subtitle="Formatters, encoders, diff checkers & developer utilities" tools={DEV_TOOLKIT_TOOLS} onSelectTool={handleSelectTool} />;
+        return <SectionDashboard sectionId="dev-toolkit" title="Developer Toolkit" subtitle="Formatters, encoders, diff checkers & developer utilities" tools={buildSectionTools('dev-toolkit', DEV_TOOLKIT_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'dev-toolkit')} />;
+      case 'image-tools':
+        return <SectionDashboard sectionId="image-tools" title="Image Studio" subtitle="Photo editor, filters, batch resize, format conversions & device mockups" tools={buildSectionTools('image-tools', IMAGE_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'image-tools')} />;
+      case 'media-tools':
+        return <SectionDashboard sectionId="media-tools" title="Audio & Video Studio" subtitle="Waveform editor, pitch/speed, video trim, GIF maker & webcam/screen recorder" tools={buildSectionTools('media-tools', MEDIA_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'media-tools')} />;
+      case 'data-tools':
+        return <SectionDashboard sectionId="data-tools" title="Data & CSV Studio" subtitle="CSV cleaner, chart visualizer, JSON viewer, schema generator & statistics" tools={buildSectionTools('data-tools', DATA_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'data-tools')} />;
+      case 'text-tools':
+        return <SectionDashboard sectionId="text-tools" title="Text & Markdown Studio" subtitle="Markdown editor, case converters, line transforms & text extractors" tools={buildSectionTools('text-tools', TEXT_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'text-tools')} />;
+      case 'design-tools':
+        return <SectionDashboard sectionId="design-tools" title="Design & CSS Generators" subtitle="Palettes, mesh gradients, shadows, glassmorphism, contrast & SVG tools" tools={buildSectionTools('design-tools', DESIGN_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'design-tools')} />;
+      case 'file-tools':
+        return <SectionDashboard sectionId="file-tools" title="Files & Archives" subtitle="Create & extract ZIP archives, detect MIME signatures & inspect hex bytes" tools={buildSectionTools('file-tools', FILE_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'file-tools')} />;
+      case 'business-tools':
+        return <SectionDashboard sectionId="business-tools" title="Business Suite" subtitle="Printable invoices, receipts, quotes, margin & advertising calculators" tools={buildSectionTools('business-tools', BUSINESS_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'business-tools')} />;
+      case 'social-tools':
+        return <SectionDashboard sectionId="social-tools" title="Social Media Studio" subtitle="Platform image templates, OG cards, caption formatters & thread splitters" tools={buildSectionTools('social-tools', SOCIAL_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'social-tools')} />;
+      case 'security-tools':
+        return <SectionDashboard sectionId="security-tools" title="Privacy & Security" subtitle="AES-GCM encryption, TOTP 2FA, RSA/SSH key pairs, EXIF removal & hashes" tools={buildSectionTools('security-tools', SECURITY_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'security-tools')} />;
       case 'raw-data':
         return <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Raw Data...</div>}><RawDataDashboard onSelectTool={handleSelectTool} /></Suspense>;
       case 'get-img-video':
@@ -748,6 +936,14 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
         return (<div className="flex flex-col h-full"><div className="flex-1 overflow-y-auto"><Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Marriage Budget Planner...</div>}><MarriageBudgetPlannerPage /></Suspense></div></div>);
       case 'unit-converter':
         return (<div className="flex flex-col h-full"><div className="flex-1 overflow-y-auto"><Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Universal Unit Converter...</div>}><UnitConverterPage onBack={() => handleSelectSection('utilities')} /></Suspense></div></div>);
+      case 'recent':
+        return <RecentHistoryPage onSelectTool={handleSelectTool} onNavigateSection={handleSelectSection} />;
+      case 'contact':
+        return <ContactPage onNavigateSection={handleSelectSection} />;
+      case 'privacy':
+        return <PrivacyCenterPage onNavigateSection={handleSelectSection} />;
+      case 'settings':
+        return <GlobalSettings onNavigateSection={handleSelectSection} />;
       default:
         return <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />;
     }
@@ -775,17 +971,56 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
                   <ArrowLeft size={18} />
                 </button>
               )}
-              <span className="font-extrabold text-sm bg-gradient-to-r from-primary via-indigo-600 to-indigo-800 bg-clip-text text-transparent truncate max-w-[200px] sm:max-w-[320px]">
-                {activeTool ? (MENU_SECTIONS.flatMap(s => s.items).find(i => i.id === activeTool)?.label || 'Tool') : 'Zezha Tools'}
-              </span>
+              <a
+                href="/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectSection('home');
+                }}
+                className="flex items-center gap-2 min-w-0 no-underline"
+                title="Zezha Tools Home"
+              >
+                <img
+                  src="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png"
+                  alt="Zezha Tools Logo"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    img.onerror = null;
+                    img.src = '/icon.svg';
+                  }}
+                  className="w-6 h-6 rounded-md object-contain shrink-0 bg-white/95 p-0.5 ring-1 ring-slate-200/80"
+                />
+                <span className="font-extrabold text-sm text-slate-900 truncate max-w-[185px] sm:max-w-[300px]">
+                  {activeTool
+                    ? (MENU_SECTIONS.flatMap(s => s.items).find(i => i.id === activeTool)?.label || 'Tool')
+                    : activeSection === 'recent'
+                    ? 'Recent'
+                    : activeSection === 'contact'
+                    ? 'Contact'
+                    : activeSection === 'privacy'
+                    ? 'Privacy Center'
+                    : activeSection === 'settings'
+                    ? 'Settings'
+                    : (MENU_SECTIONS.find(s => s.id === activeSection && s.id !== 'home')?.label || 'ZEZHA Tools')}
+                </span>
+              </a>
             </div>
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="w-9 h-9 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-600 transition-colors shrink-0"
-              aria-label="Open menu"
-            >
-              <Menu size={20} />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => setCmdOpen(true)}
+                className="w-9 h-9 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-600 transition-colors"
+                aria-label="Search all tools"
+              >
+                <Search size={18} />
+              </button>
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="w-9 h-9 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-600 transition-colors shrink-0"
+                aria-label="Open menu"
+              >
+                <Menu size={20} />
+              </button>
+            </div>
           </header>
         )}
 
@@ -798,11 +1033,24 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
             isSubscribed={true}
             isOpen={sidebarOpen}
             onClose={() => setSidebarOpen(false)}
+            onOpenCommandPalette={() => setCmdOpen(true)}
           />
           <div ref={contentRef} className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden tool-container-wrap">
             {renderContent()}
           </div>
         </div>
+        <CommandPalette
+          isOpen={cmdOpen}
+          onClose={() => setCmdOpen(false)}
+          onSelect={(sectionId, toolId, externalUrl) => {
+            if (externalUrl) {
+              window.open(externalUrl, '_blank', 'noopener,noreferrer');
+              return;
+            }
+            handleSelectSection(sectionId);
+            handleSelectTool(toolId);
+          }}
+        />
       </div>
     </ToolsLayout>
   );

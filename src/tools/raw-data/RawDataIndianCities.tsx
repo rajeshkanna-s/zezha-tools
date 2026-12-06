@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { indianCitiesData } from './indianCitiesData';
+import { useRawDataPagination, RawDataPaginationBar } from './RawDataPagination';
 
 interface RawDataIndianCitiesProps {
     onBack: () => void;
@@ -27,6 +28,8 @@ export const RawDataIndianCities: React.FC<RawDataIndianCitiesProps> = ({ onBack
             (item.tier || '').toLowerCase().includes(query)
         );
     }, [searchQuery]);
+
+    const pagination = useRawDataPagination(filteredData, 50);
 
     const handleCopy = () => {
         const textToCopy = [
@@ -166,14 +169,14 @@ export const RawDataIndianCities: React.FC<RawDataIndianCitiesProps> = ({ onBack
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                            {filteredData.length > 0 ? (
-                                filteredData.map((row, index) => (
+                            {pagination.pagedItems.length > 0 ? (
+                                pagination.pagedItems.map((row, index) => (
                                     <tr
-                                        key={index}
+                                        key={pagination.startIndex + index}
                                         className="hover:bg-indigo-50/30 transition-colors group"
                                     >
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            {index + 1}
+                                            {pagination.startIndex + index + 1}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="flex items-center">
@@ -224,10 +227,18 @@ export const RawDataIndianCities: React.FC<RawDataIndianCitiesProps> = ({ onBack
                     </table>
                 </div>
 
-                <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-between items-center text-sm text-gray-500">
-                    <span>Showing {filteredData.length} records</span>
-                    <span className="font-mono bg-white px-2 py-1 border border-gray-200 rounded">Source: Internal</span>
-                </div>
+                <RawDataPaginationBar
+                    page={pagination.page}
+                    pageSize={pagination.pageSize}
+                    totalItems={pagination.totalItems}
+                    totalPages={pagination.totalPages}
+                    startIndex={pagination.startIndex}
+                    endIndex={pagination.endIndex}
+                    onPageChange={pagination.setPage}
+                    onPageSizeChange={pagination.setPageSize}
+                    sourceLabel="Source: Internal"
+                    totalAllCount={indianCitiesData.length}
+                />
             </div>
         </div>
     );

@@ -8,7 +8,7 @@ import {
     RotateCw, Undo2, Trash2, Download, Plus, Minus, Shield
 } from 'lucide-react';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
 /* ─── Types ─── */
 type Tool = 'select' | 'text' | 'image' | 'signature' | 'watermark' | 'highlight' | 'redact' | 'shape';
@@ -104,7 +104,7 @@ export const EditPdf: React.FC = () => {
             canvas.height = vp.height;
             setPageDims({ w: vp.width, h: vp.height });
             const ctx = canvas.getContext('2d')!;
-            await page.render({ canvasContext: ctx, viewport: vp }).promise;
+            await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise;
             if (!cancelled) setRendering(false);
         })();
         return () => { cancelled = true; };

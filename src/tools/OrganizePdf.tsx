@@ -4,7 +4,7 @@ import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Upload, Loader2, ArrowUpDown, FileText, X, GripVertical, RotateCcw, Shield } from 'lucide-react';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
 interface PageItem {
     pageNum: number;
@@ -37,7 +37,7 @@ export const OrganizePdf: React.FC = () => {
                 canvas.width = viewport.width;
                 canvas.height = viewport.height;
                 const ctx = canvas.getContext('2d')!;
-                await page.render({ canvasContext: ctx, viewport }).promise;
+                await page.render({ canvasContext: ctx, viewport, canvas }).promise;
                 items.push({ pageNum: i, dataUrl: canvas.toDataURL('image/jpeg', 0.7) });
             }
             setPages(items);

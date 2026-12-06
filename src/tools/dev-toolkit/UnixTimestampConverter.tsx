@@ -5,25 +5,49 @@ interface TimezoneInfo {
   zone: string;
 }
 
-const TIMEZONES: TimezoneInfo[] = [
-  { label: "UTC", zone: "UTC" },
-  { label: "IST (+5:30)", zone: "Asia/Kolkata" },
-  { label: "EST (-5)", zone: "America/New_York" },
-  { label: "PST (-8)", zone: "America/Los_Angeles" },
-  { label: "Local", zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+const DEFAULT_ZONES: string[] = [
+  Intl.DateTimeFormat().resolvedOptions().timeZone,
+  "UTC",
+  "America/Los_Angeles",
+  "America/New_York",
+  "Europe/London",
+  "Europe/Berlin",
 ];
+
+const ALL_TIMEZONES: string[] = (() => {
+  try {
+    const intl = Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] };
+    if (typeof intl.supportedValuesOf === "function") {
+      return intl.supportedValuesOf("timeZone");
+    }
+  } catch { /* ignore */ }
+  return ["UTC", "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Tokyo", "Australia/Sydney"];
+})();
+
+type TsUnit = "auto" | "s" | "ms" | "us" | "ns";
+
+function getIsoWeekAndDayOfYear(date: Date): { dayOfYear: number; isoWeek: number } {
+  const startOfYear = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  const diffDays = Math.floor((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - startOfYear.getTime()) / 86400000);
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const isoWeek = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return { dayOfYear: diffDays + 1, isoWeek };
+}
 
 function formatInTimezone(date: Date, timezone: string): string {
   try {
     return new Intl.DateTimeFormat("en-US", {
       timeZone: timezone,
       year: "numeric",
-      month: "2-digit",
+      month: "short",
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
-      hour12: false,
+      hour12: true,
     }).format(date);
   } catch {
     return "Invalid timezone";
@@ -81,11 +105,14 @@ export const UnixTimestampConverter: React.FC = () => {
   const [mode, setMode] = useState<"unix-to-human" | "human-to-unix">(
     "unix-to-human"
   );
-  const [unixInput, setUnixInput] = useState("");
-  const [dateInput, setDateInput] = useState("");
-  const [timeInput, setTimeInput] = useState("");
-  const [nowTimestamp, setNowTimestamp] = useState<number | null>(null);
-  const [liveNow, setLiveNow] = useState(false);
+  const [unixInput, setUnixInput] = useState(() => String(Math.floor(Date.now() / 1000)));
+  const [unit, setUnit] = useState<TsUnit>("auto");
+  const [dateInput, setDateInput] = useState(() => new Date().toISOString().slice(0, 10));
+  const [timeInput, setTimeInput] = useState(() => new Date().toTimeString().slice(0, 8));
+  const [zones, setZones] = useState<string[]>(() => [...new Set(DEFAULT_ZONES)]);
+  const [selectedZoneToAdd, setSelectedZoneToAdd] = useState<string>("");
+  const [nowTimestamp, setNowTimestamp] = useState<number | null>(() => Math.floor(Date.now() / 1000));
+  const [liveNow, setLiveNow] = useState(true);
   const [arithDays, setArithDays] = useState("0");
   const [arithHours, setArithHours] = useState("0");
   const [arithOperation, setArithOperation] = useState<"add" | "subtract">(
@@ -104,12 +131,33 @@ export const UnixTimestampConverter: React.FC = () => {
   const parsedDate = useMemo(() => {
     if (mode === "unix-to-human") {
       const val = unixInput.trim();
-      if (!val || isNaN(Number(val))) return null;
+      if (!val) return null;
+      if (val.toLowerCase() === "now") {
+        const d = new Date();
+        return { date: d, ms: d.getTime(), unitLabel: "Current time" };
+      }
       const num = Number(val);
-      const ms = val.length >= 13 ? num : num * 1000;
+      if (isNaN(num)) {
+        const isoD = new Date(val);
+        if (!isNaN(isoD.getTime())) return { date: isoD, ms: isoD.getTime(), unitLabel: "ISO / Date string" };
+        return null;
+      }
+      let effectiveUnit: Exclude<TsUnit, "auto"> = "s";
+      if (unit !== "auto") effectiveUnit = unit;
+      else if (Math.abs(num) >= 1e17) effectiveUnit = "ns";
+      else if (Math.abs(num) >= 1e14) effectiveUnit = "us";
+      else if (Math.abs(num) >= 1e11) effectiveUnit = "ms";
+      else effectiveUnit = "s";
+
+      const ms =
+        effectiveUnit === "ns" ? num / 1e6 :
+        effectiveUnit === "us" ? num / 1e3 :
+        effectiveUnit === "ms" ? num :
+        num * 1000;
       const d = new Date(ms);
       if (isNaN(d.getTime())) return null;
-      return { date: d, ms, isMilliseconds: val.length >= 13 };
+      const labels = { s: "Unix seconds", ms: "Unix milliseconds", us: "Unix microseconds", ns: "Unix nanoseconds" };
+      return { date: d, ms, unitLabel: labels[effectiveUnit] };
     } else {
       if (!dateInput) return null;
       const dtStr = timeInput
@@ -117,9 +165,9 @@ export const UnixTimestampConverter: React.FC = () => {
         : `${dateInput}T00:00:00`;
       const d = new Date(dtStr);
       if (isNaN(d.getTime())) return null;
-      return { date: d, ms: d.getTime(), isMilliseconds: false };
+      return { date: d, ms: d.getTime(), unitLabel: "Local date input" };
     }
-  }, [mode, unixInput, dateInput, timeInput]);
+  }, [mode, unixInput, unit, dateInput, timeInput]);
 
   const arithmeticResult = useMemo(() => {
     if (!parsedDate) return null;
@@ -215,13 +263,32 @@ export const UnixTimestampConverter: React.FC = () => {
             : "Date & Time"}
         </label>
         {mode === "unix-to-human" ? (
-          <input
-            type="text"
-            value={unixInput}
-            onChange={(e) => setUnixInput(e.target.value)}
-            placeholder="e.g. 1700000000 or 1700000000000"
-            className="w-full font-mono text-xs border border-slate-200 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={unixInput}
+                onChange={(e) => setUnixInput(e.target.value)}
+                placeholder="1700000000, 2026-01-01T00:00:00Z, or now"
+                className="flex-1 font-mono text-xs border border-slate-200 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+              <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1 text-xs shrink-0" role="radiogroup" aria-label="Unit">
+                {(["auto", "s", "ms", "us", "ns"] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => setUnit(u)}
+                    className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${unit === u ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600"}`}
+                  >
+                    {u === "us" ? "µs" : u === "auto" ? "Auto" : u}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {parsedDate && (
+              <div className="text-xs text-slate-500">Interpreted as: <strong>{parsedDate.unitLabel}</strong></div>
+            )}
+          </div>
         ) : (
           <div className="flex gap-3">
             <input
@@ -237,13 +304,6 @@ export const UnixTimestampConverter: React.FC = () => {
               onChange={(e) => setTimeInput(e.target.value)}
               className="flex-1 font-mono text-xs border border-slate-200 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
-          </div>
-        )}
-        {mode === "unix-to-human" && unixInput.trim() && (
-          <div className="mt-1 text-xs text-slate-400">
-            {unixInput.trim().length >= 13
-              ? "Detected: milliseconds"
-              : "Detected: seconds"}
           </div>
         )}
       </div>
@@ -286,25 +346,59 @@ export const UnixTimestampConverter: React.FC = () => {
             </div>
           )}
 
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <label className="block text-xs font-bold text-slate-700 mb-3">
-              Timezones
-            </label>
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-700">Time zones</label>
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="Add time zone"
+                  value={selectedZoneToAdd}
+                  onChange={(e) => setSelectedZoneToAdd(e.target.value)}
+                  className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white max-w-52"
+                >
+                  <option value="">Add a time zone…</option>
+                  {ALL_TIMEZONES.filter((z) => !zones.includes(z)).map((z) => (
+                    <option key={z} value={z}>{z}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!selectedZoneToAdd}
+                  onClick={() => {
+                    if (selectedZoneToAdd && !zones.includes(selectedZoneToAdd)) {
+                      setZones((prev) => [...prev, selectedZoneToAdd]);
+                      setSelectedZoneToAdd("");
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {TIMEZONES.map((tz) => {
-                const formatted = formatInTimezone(parsedDate.date, tz.zone);
+              {zones.map((zone) => {
+                const formatted = formatInTimezone(parsedDate.date, zone);
                 return (
-                  <div key={tz.label} className="bg-slate-50 rounded-lg p-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {tz.label}
-                        </div>
-                        <div className="text-sm font-bold text-slate-900 font-mono">
-                          {formatted}
-                        </div>
+                  <div key={zone} className="bg-slate-50 rounded-lg p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-500 truncate">{zone}</div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900 font-mono truncate">{formatted}</div>
                       </div>
-                      <CopyBtn text={formatted} />
+                      <div className="flex items-center gap-1 shrink-0">
+                        <CopyBtn text={formatted} />
+                        {zones.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={`Remove ${zone}`}
+                            onClick={() => setZones((prev) => prev.filter((z) => z !== zone))}
+                            className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-rose-500 cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -312,27 +406,33 @@ export const UnixTimestampConverter: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-              <label className="block text-xs font-bold text-slate-700 mb-2">
-                ISO 8601
-              </label>
-              <div className="flex items-center justify-between bg-slate-50 rounded-lg p-3">
-                <span className="text-sm font-mono text-slate-900">
-                  {parsedDate.date.toISOString()}
-                </span>
+              <label className="block text-xs font-bold text-slate-700 mb-2">ISO 8601 (UTC)</label>
+              <div className="flex items-center justify-between bg-slate-50 rounded-lg p-3 gap-2">
+                <span className="text-xs sm:text-sm font-mono text-slate-900 truncate">{parsedDate.date.toISOString()}</span>
                 <CopyBtn text={parsedDate.date.toISOString()} />
               </div>
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-              <label className="block text-xs font-bold text-slate-700 mb-2">
-                Relative Time
-              </label>
-              <div className="bg-slate-50 rounded-lg p-3">
-                <span className="text-sm font-bold text-slate-900">
-                  {getRelativeTime(parsedDate.ms)}
-                </span>
+              <label className="block text-xs font-bold text-slate-700 mb-2">RFC 2822</label>
+              <div className="flex items-center justify-between bg-slate-50 rounded-lg p-3 gap-2">
+                <span className="text-xs sm:text-sm font-mono text-slate-900 truncate">{parsedDate.date.toUTCString()}</span>
+                <CopyBtn text={parsedDate.date.toUTCString()} />
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <label className="block text-xs font-bold text-slate-700 mb-2">Relative &amp; ISO Week</label>
+              <div className="bg-slate-50 rounded-lg p-3 space-y-0.5">
+                <div className="text-xs sm:text-sm font-bold text-slate-900">{getRelativeTime(parsedDate.ms)}</div>
+                <div className="text-[11px] font-mono text-slate-500">
+                  {(() => {
+                    const info = getIsoWeekAndDayOfYear(parsedDate.date);
+                    return `Day ${info.dayOfYear} · Week ${info.isoWeek}`;
+                  })()}
+                </div>
               </div>
             </div>
           </div>

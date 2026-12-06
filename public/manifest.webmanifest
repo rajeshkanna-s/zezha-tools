@@ -1,0 +1,40 @@
+{
+  "name": "Zezha Tools — Free Privacy-First Web Utilities",
+  "short_name": "Zezha Tools",
+  "description": "550+ free client-side tools for PDFs, images, audio, video, data, developer utilities, calculators, and finance. Everything runs locally in your browser.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "categories": ["utilities", "productivity", "developer", "finance"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Image Tools",
+      "short_name": "Images",
+      "url": "/image-tools",
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "PDF & Convertors",
+      "short_name": "PDF",
+      "url": "/convertors",
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Developer Toolkit",
+      "short_name": "Dev Tools",
+      "url": "/dev-toolkit",
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}

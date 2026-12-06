@@ -11,9 +11,48 @@ if (!fs.existsSync(templatePath)) {
 
 const template = fs.readFileSync(templatePath, 'utf8');
 
-// Parse tool metadata from src/services/toolMetadata.ts
+// Parse tool metadata from src/services/toolMetadata.ts and src/tools/extraToolCatalog.ts
 const metadataPath = path.join(__dirname, '../src/services/toolMetadata.ts');
 const metaContent = fs.readFileSync(metadataPath, 'utf8');
+
+const extraCatalogPath = path.join(__dirname, '../src/tools/extraToolCatalog.ts');
+const extraMetaMap = new Map();
+if (fs.existsSync(extraCatalogPath)) {
+  const catalogSrc = fs.readFileSync(extraCatalogPath, 'utf8');
+  const eqPos = catalogSrc.indexOf('= [');
+  const eqIdx = eqPos !== -1 ? eqPos + 2 : -1;
+  const endIdx = catalogSrc.lastIndexOf(']');
+  if (eqIdx !== -1 && endIdx > eqIdx) {
+    try {
+      const items = JSON.parse(catalogSrc.slice(eqIdx, endIdx + 1));
+      const catMap = {
+        'image-tools': 'MultimediaApplication',
+        'media-tools': 'MultimediaApplication',
+        'convertors': 'UtilitiesApplication',
+        'data-tools': 'DeveloperApplication',
+        'dev-toolkit': 'DeveloperApplication',
+        'text-tools': 'UtilitiesApplication',
+        'design-tools': 'DesignApplication',
+        'file-tools': 'UtilitiesApplication',
+        'utilities': 'UtilitiesApplication',
+        'business-tools': 'BusinessApplication',
+        'social-tools': 'DesignApplication',
+        'security-tools': 'SecurityApplication',
+      };
+      for (const item of items) {
+        extraMetaMap.set(item.id, {
+          title: `${item.label} — Free Online Tool`,
+          shortTitle: item.label,
+          description: `${item.desc} 100% private, client-side browser tool with zero server uploads.`,
+          category: catMap[item.sectionId] || 'UtilitiesApplication',
+          keywords: [item.label.toLowerCase(), item.id.replace(/-/g, ' '), item.sectionLabel.toLowerCase(), 'free online tool', 'offline browser tool']
+        });
+      }
+    } catch (e) {
+      console.warn('Could not parse extraToolCatalog.ts JSON:', e.message);
+    }
+  }
+}
 
 // Also parse all items from ToolsSidebar
 const sidebarPath = path.join(__dirname, '../src/tools/ToolsSidebar.tsx');
@@ -32,43 +71,53 @@ const STANDALONE = new Set([
   'logo-creator',
   'create-invoice',
   'life-decision-simulator',
-  'products'
+  'products',
+  'career-tools'
 ]);
 
-// Regex to extract tool definitions from toolMetadata.ts
-function extractToolMeta(toolId) {
-  const blockRegex = new RegExp(`'${toolId}':\\s*\\{([\\s\\S]*?)\\},\\s*(?:'|\\/\\/|\\};)`, 'm');
-  const m = blockRegex.exec(metaContent);
-  if (!m) return null;
-  const block = m[1];
+function extractStringArray(block, fieldName) {
+  const match = new RegExp(`${fieldName}:\\s*\\[([\\s\\S]*?)\\]`).exec(block);
+  if (!match) return [];
+  const items = [];
+  const itemRegex = /'([^']*)'/g;
+  let m;
+  while ((m = itemRegex.exec(match[1])) !== null) {
+    items.push(m[1]);
+  }
+  return items;
+}
 
+// Lookup metadata from toolMetadata.ts (overrides) merged with extraToolCatalog.ts
+function extractToolMeta(toolId) {
+  const extra = extraMetaMap.get(toolId) || null;
+  const escapedId = toolId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const blockRegex = new RegExp(`'${escapedId}':\\s*\\{([^}]*)\\}`, 'm');
+  const m = blockRegex.exec(metaContent);
+  if (!m) return extra;
+
+  const block = m[1];
   const titleMatch = /title:\s*'([^']*)'/.exec(block);
   const shortTitleMatch = /shortTitle:\s*'([^']*)'/.exec(block);
   const descMatch = /description:\s*'([^']*)'/.exec(block);
   const catMatch = /category:\s*'([^']*)'/.exec(block);
-  const keywordsMatch = /keywords:\s*\[([\s\S]*?)\]/.exec(block);
-
-  let keywords = [];
-  if (keywordsMatch) {
-    const kwStr = keywordsMatch[1];
-    const kwRegex = /'([^']*)'/g;
-    let km;
-    while ((km = kwRegex.exec(kwStr)) !== null) {
-      keywords.push(km[1]);
-    }
-  }
+  const urlMatch = /url:\s*'([^']*)'/.exec(block);
+  const keywords = extractStringArray(block, 'keywords');
+  const features = extractStringArray(block, 'features');
 
   return {
-    title: titleMatch ? titleMatch[1] : null,
-    shortTitle: shortTitleMatch ? shortTitleMatch[1] : null,
-    description: descMatch ? descMatch[1] : null,
-    category: catMatch ? catMatch[1] : 'UtilityApplication',
-    keywords: keywords
+    title: titleMatch ? titleMatch[1] : extra?.title || null,
+    shortTitle: shortTitleMatch ? shortTitleMatch[1] : extra?.shortTitle || null,
+    description: descMatch ? descMatch[1] : extra?.description || null,
+    category: catMatch ? catMatch[1] : extra?.category || 'UtilityApplication',
+    url: urlMatch ? urlMatch[1] : extra?.url || null,
+    keywords: keywords.length > 0 ? keywords : extra?.keywords || [],
+    features: features.length > 0 ? features : extra?.features || []
   };
 }
 
 // 1. Build structured catalog of all sections and tools
 const sections = [];
+const primaryUrlByToolId = new Map();
 let sMatch;
 while ((sMatch = sectionRegex.exec(sidebarContent)) !== null) {
   const sectionId = sMatch[1];
@@ -81,11 +130,13 @@ while ((sMatch = sectionRegex.exec(sidebarContent)) !== null) {
   const tools = [];
 
   if (isStandalone) {
-    const meta = extractToolMeta(sectionId);
+    const meta = extractToolMeta(sectionId) || (sectionId === 'career-tools' ? extractToolMeta('zezha-talent-career') : null);
+    const canonicalUrl = meta?.url || `/${sectionId}`;
     tools.push({
       id: sectionId,
       label: sectionLabel,
       url: `/${sectionId}`,
+      canonicalUrl,
       meta: meta || {
         title: `${sectionLabel} — Zezha Tools`,
         shortTitle: sectionLabel,
@@ -100,10 +151,16 @@ while ((sMatch = sectionRegex.exec(sidebarContent)) !== null) {
       const itemId = iMatch[1];
       const itemLabel = iMatch[2];
       const meta = extractToolMeta(itemId);
+      const routeUrl = `/${sectionId}/${itemId}`;
+      const canonicalUrl = meta?.url || primaryUrlByToolId.get(itemId) || routeUrl;
+      if (!primaryUrlByToolId.has(itemId)) {
+        primaryUrlByToolId.set(itemId, canonicalUrl);
+      }
       tools.push({
         id: itemId,
         label: itemLabel,
-        url: `/${sectionId}/${itemId}`,
+        url: routeUrl,
+        canonicalUrl,
         meta: meta || {
           title: `${itemLabel} — Zezha Tools`,
           shortTitle: itemLabel,
@@ -154,8 +211,9 @@ function renderSharedFooter() {
     <footer style="margin-top:36px;padding-top:20px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;line-height:1.6;">
       <div>
         A product of <a href="https://zezha.in" style="color:#6366f1;font-weight:600;text-decoration:none;">ZEZHA Technology Private Limited</a> • 
-        <a href="https://zezhatools.com" style="color:#6366f1;text-decoration:none;">ZEZHA Tools</a> • 
-        <a href="https://zezhatalent.in" style="color:#6366f1;text-decoration:none;">ZEZHA Talent</a>
+        <a href="/contact" style="color:#475569;text-decoration:none;">Contact</a> • 
+        <a href="/privacy" style="color:#475569;text-decoration:none;">Privacy</a> • 
+        <a href="/settings" style="color:#475569;text-decoration:none;">Settings</a>
       </div>
       <div>100% Private • Client-Side Processing • Zero Server Storage</div>
     </footer>
@@ -195,7 +253,7 @@ function renderAppShell(activeSectionId, mainContent) {
           <img src="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png" alt="Zezha Tools" style="width:28px;height:28px;object-fit:contain;border-radius:6px;" />
           <div>
             <a href="/" style="font-size:15px;font-weight:900;color:#0f172a;text-decoration:none;letter-spacing:-0.3px;display:block;line-height:1.2;">ZEZHA Tools</a>
-            <span style="font-size:10px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:0.5px;">100+ Free Web Apps</span>
+            <span style="font-size:10px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:0.5px;">620+ Free Web Apps</span>
           </div>
         </div>
 
@@ -218,10 +276,15 @@ function renderAppShell(activeSectionId, mainContent) {
         </nav>
 
         <div style="padding:12px 14px;border-top:1px solid #f1f5f9;font-size:11px;color:#64748b;">
-          <a href="https://zezha.in" target="_blank" rel="noopener noreferrer" style="color:#475569;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:6px;">
+          <a href="https://zezha.in" target="_blank" rel="noopener noreferrer" style="color:#475569;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:6px;margin-bottom:8px;">
             <span style="width:6px;height:6px;background:#10b981;border-radius:50%;display:inline-block;"></span>
             <span>by ZEZHA Technology</span>
           </a>
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;">
+            <a href="/contact" style="color:#64748b;text-decoration:none;">Contact</a>
+            <a href="/privacy" style="color:#64748b;text-decoration:none;">Privacy</a>
+            <a href="/settings" style="color:#64748b;text-decoration:none;">Settings</a>
+          </div>
         </div>
       </aside>
 
@@ -251,8 +314,8 @@ for (const section of sections) {
     const keywords = meta.keywords.join(', ');
     const category = meta.category || 'WebApplication';
     const h1 = meta.title || tool.label;
-    const features = meta.keywords && meta.keywords.length > 0 ? meta.keywords.slice(0, 6) : ['Free online tool', '100% client-side privacy', 'No sign-up required'];
-    const fullUrl = `https://zezhatools.com${tool.url}`;
+    const features = meta.features && meta.features.length > 0 ? meta.features : (meta.keywords && meta.keywords.length > 0 ? meta.keywords.slice(0, 6) : ['Free online tool', '100% client-side privacy', 'No sign-up required']);
+    const fullUrl = `https://zezhatools.com${tool.canonicalUrl || tool.url}`;
 
     // Sibling tools in the same category for internal linking
     const siblingTools = section.tools.filter(t => t.id !== tool.id);
@@ -279,7 +342,7 @@ for (const section of sections) {
             <h2 style="font-size:15px;font-weight:800;color:#0f172a;margin-bottom:12px;">More ${escapeHtml(section.label)} Tools</h2>
             <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:10px;">
               ${siblingTools.slice(0, 6).map(st => `
-                <a href="${st.url}" style="display:block;padding:12px 14px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;text-decoration:none;">
+                <a href="${st.canonicalUrl || st.url}" style="display:block;padding:12px 14px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;text-decoration:none;">
                   <div style="font-size:13px;font-weight:700;color:#1e293b;margin-bottom:3px;">${escapeHtml(st.label)}</div>
                   <div style="font-size:11px;color:#64748b;line-height:1.4;">${escapeHtml(st.meta?.shortTitle || st.meta?.description?.slice(0, 75) + '...')}</div>
                 </a>
@@ -400,11 +463,76 @@ for (const section of sections) {
   generatedCount++;
 }
 
+// 3b. Pre-render Recent, Contact, Privacy Center & Settings portal pages
+const PORTAL_PAGES = [
+  {
+    id: 'recent',
+    title: 'Recent Activity & Local File History — Zezha Tools',
+    description: 'View recently opened tools and files stored locally in your browser via localStorage and IndexedDB on Zezha Tools.',
+    keywords: 'zezha tools recent files, local history, indexeddb, client-side privacy',
+    heading: 'Recent Activity & Files',
+    lead: 'Quickly reopen recently used Zezha Tools utilities and locally stored files from browser localStorage and IndexedDB.',
+  },
+  {
+    id: 'contact',
+    title: 'Contact RajeshKanna S & ZEZHA Technology — Zezha Tools',
+    description: 'Contact RajeshKanna S and ZEZHA Technology for bug reports, new browser tool requests, portfolio links, GitHub, and LinkedIn.',
+    keywords: 'rajeshkanna s, zezha technology, contact zezha tools, github, linkedin, portfolio',
+    heading: 'Contact',
+    lead: 'Zezha Tools is built by RajeshKanna S at ZEZHA Technology (Chennai, India). Reach out via rajeshkanna.in, GitHub, LinkedIn, or rajeshkannaprogrammer@gmail.com.',
+  },
+  {
+    id: 'privacy',
+    title: 'Privacy Center — Zezha Tools',
+    description: 'Learn how Zezha Tools processes files strictly inside your browser with WebAssembly, Canvas, Web Workers, and local IndexedDB storage.',
+    keywords: 'zezha tools privacy, client-side processing, indexeddb, zero server uploads',
+    heading: 'Privacy Center — Your Files Stay Here',
+    lead: 'Your files are processed directly inside this browser. No file uploads are required for core tools, no account is needed, and stored local data can be erased anytime.',
+  },
+  {
+    id: 'settings',
+    title: 'Settings — Zezha Tools',
+    description: 'Configure theme (Light, Dark, System), recent files, IndexedDB copies, sidebar layout, backups, and tool availability in Zezha Tools.',
+    keywords: 'zezha tools settings, dark mode, recent files, local storage, indexeddb',
+    heading: 'Settings',
+    lead: 'Customize appearance, recent files, IndexedDB file copies, sidebar state, locale preferences, backups, and local data erasure.',
+  },
+];
+
+for (const page of PORTAL_PAGES) {
+  const fullUrl = `${baseUrl}/${page.id}`;
+  const pageContent = `
+    <div style="max-width:960px;margin:0 auto;">
+      <h1 style="font-size:26px;font-weight:900;color:#0f172a;margin:0 0 10px 0;">${escapeHtml(page.heading)}</h1>
+      <p style="font-size:14px;color:#475569;line-height:1.65;margin:0 0 24px 0;">${escapeHtml(page.lead)}</p>
+      ${renderCategoryNav('')}
+      ${renderSharedFooter()}
+    </div>
+  `;
+  const preRendered = renderAppShell(page.id, pageContent);
+  let html = template
+    .replace(/<title>.*?<\/title>/i, `<title>${escapeHtml(page.title)}</title>`)
+    .replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${escapeHtml(page.description)}" />`)
+    .replace(/<meta name="keywords" content=".*?" \/>/i, `<meta name="keywords" content="${escapeHtml(page.keywords)}" />`)
+    .replace(/<link rel="canonical" href=".*?" \/>/i, `<link rel="canonical" href="${fullUrl}" />`)
+    .replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${escapeHtml(page.title)}" />`)
+    .replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${escapeHtml(page.description)}" />`)
+    .replace(/<meta property="og:url" content=".*?" \/>/i, `<meta property="og:url" content="${fullUrl}" />`)
+    .replace(/<meta name="twitter:title" content=".*?" \/>/i, `<meta name="twitter:title" content="${escapeHtml(page.title)}" />`)
+    .replace(/<meta name="twitter:description" content=".*?" \/>/i, `<meta name="twitter:description" content="${escapeHtml(page.description)}" />`);
+
+  html = html.replace('<div id="root"></div>', `<div id="root">${preRendered}</div>`);
+  const targetDir = path.join(distDir, page.id);
+  fs.mkdirSync(targetDir, { recursive: true });
+  fs.writeFileSync(path.join(targetDir, 'index.html'), html, 'utf8');
+  generatedCount++;
+}
+
 // 4. Pre-render Homepage (dist/index.html) with full directory link graph
 const homeContent = `
   <div style="max-width:1080px;margin:0 auto;">
     <header style="text-align:center;margin-bottom:32px;">
-      <h1 style="font-size:28px;font-weight:900;color:#0f172a;margin-bottom:10px;letter-spacing:-0.5px;">ZEZHA Tools — 100+ Free Online Web Utilities, Calculators &amp; PDF Tools</h1>
+      <h1 style="font-size:28px;font-weight:900;color:#0f172a;margin-bottom:10px;letter-spacing:-0.5px;">ZEZHA Tools — 620+ Free Online Web Utilities, Calculators &amp; PDF Tools</h1>
       <p style="font-size:15px;color:#475569;max-width:720px;margin:0 auto;">Fast, private, client-side browser utilities for daily finance, loans, tax estimations, PDF manipulations, and developer tasks. Zero server data uploads.</p>
     </header>
 
@@ -436,6 +564,13 @@ const homePreRender = renderAppShell('home', homeContent);
 
 let homeHtml = template.replace('<div id="root"></div>', `<div id="root">${homePreRender}</div>`);
 fs.writeFileSync(templatePath, homeHtml, 'utf8');
+
+// Stamp Service Worker cache version with current build timestamp to auto-purge stale assets
+const swDistPath = path.join(distDir, 'sw.js');
+if (fs.existsSync(swDistPath)) {
+  const swSrc = fs.readFileSync(swDistPath, 'utf8');
+  fs.writeFileSync(swDistPath, swSrc.replace('__BUILD_STAMP__', `v${Date.now()}`), 'utf8');
+}
 
 console.log(`Successfully pre-rendered SEO static HTML for ${generatedCount} direct routes + homepage in dist/`);
 

@@ -44,6 +44,8 @@ export const LENGTH_UNITS = {
     yd: { factor: 0.9144, label: 'Yard', symbol: 'yd' },
     mi: { factor: 1609.344, label: 'Mile', symbol: 'mi' },
     nmi: { factor: 1852.0, label: 'Nautical Mile', symbol: 'nmi' },
+    pt: { factor: 0.000352777778, label: 'Point (typographic)', symbol: 'pt' },
+    px: { factor: 0.0254 / 96, label: 'Pixel (96 DPI CSS)', symbol: 'px' },
     ly: { factor: 9.461e15, label: 'Light Year', symbol: 'ly' },
     AU: { factor: 1.496e11, label: 'Astronomical Unit', symbol: 'AU' },
     haat: { factor: 0.4572, label: 'Haat (Indian)', symbol: 'haat' },
@@ -118,6 +120,36 @@ export const DATA_UNITS = {
     mb: { factor: 8388608, label: 'Megabyte', symbol: 'MB' },
     gb: { factor: 8.59e9, label: 'Gigabyte', symbol: 'GB' },
     tb: { factor: 8.796e12, label: 'Terabyte', symbol: 'TB' },
+} as const;
+
+export const PRESSURE_UNITS = {
+    pa: { factor: 1, label: 'Pascal', symbol: 'Pa' },
+    kpa: { factor: 1000, label: 'Kilopascal', symbol: 'kPa' },
+    hpa: { factor: 100, label: 'Hectopascal / mbar', symbol: 'hPa' },
+    bar: { factor: 100000, label: 'Bar', symbol: 'bar' },
+    psi: { factor: 6894.757, label: 'Pound per sq inch', symbol: 'psi' },
+    atm: { factor: 101325, label: 'Standard Atmosphere', symbol: 'atm' },
+    mmhg: { factor: 133.322, label: 'Millimetre of mercury', symbol: 'mmHg' },
+} as const;
+
+export const ENERGY_UNITS = {
+    j: { factor: 1, label: 'Joule', symbol: 'J' },
+    kj: { factor: 1000, label: 'Kilojoule', symbol: 'kJ' },
+    cal: { factor: 4.184, label: 'Calorie (small)', symbol: 'cal' },
+    kcal: { factor: 4184, label: 'Kilocalorie (food)', symbol: 'kcal' },
+    wh: { factor: 3600, label: 'Watt-hour', symbol: 'Wh' },
+    kwh: { factor: 3600000, label: 'Kilowatt-hour', symbol: 'kWh' },
+    btu: { factor: 1055.056, label: 'British Thermal Unit', symbol: 'BTU' },
+    ev: { factor: 1.602176634e-19, label: 'Electronvolt', symbol: 'eV' },
+} as const;
+
+export const ANGLE_UNITS = {
+    deg: { factor: 1, label: 'Degree', symbol: '°' },
+    rad: { factor: 180 / Math.PI, label: 'Radian', symbol: 'rad' },
+    grad: { factor: 0.9, label: 'Gradian', symbol: 'grad' },
+    arcmin: { factor: 1 / 60, label: 'Arcminute', symbol: '′' },
+    arcsec: { factor: 1 / 3600, label: 'Arcsecond', symbol: '″' },
+    turn: { factor: 360, label: 'Turn / Revolution', symbol: 'turn' },
 } as const;
 
 export function formatResult(value: number): string {

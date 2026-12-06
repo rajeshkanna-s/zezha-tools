@@ -5,7 +5,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { Upload, Loader2, FileDown, FileText, X, Zap, Info, Shield } from 'lucide-react';
 
 // Set the worker source for pdf.js
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
 interface CompressionResult {
   blob: Blob;
@@ -46,7 +46,7 @@ async function compressPdf(file: File, level: Level, onProgress: (p: number) => 
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
+    await page.render({ canvasContext: ctx, viewport: renderViewport, canvas }).promise;
 
     const jpegDataUrl = canvas.toDataURL('image/jpeg', quality);
     const jpegBytes = Uint8Array.from(atob(jpegDataUrl.split(',')[1]), c => c.charCodeAt(0));

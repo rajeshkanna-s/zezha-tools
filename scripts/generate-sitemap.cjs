@@ -3,14 +3,34 @@ const path = require('path');
 
 const sidebarPath = path.join(__dirname, '../src/tools/ToolsSidebar.tsx');
 const content = fs.readFileSync(sidebarPath, 'utf8');
+const metadataPath = path.join(__dirname, '../src/services/toolMetadata.ts');
+const metaContent = fs.existsSync(metadataPath) ? fs.readFileSync(metadataPath, 'utf8') : '';
+
+const explicitUrlMap = new Map();
+const explicitBlockRegex = /'([^']+)':\s*\{([^}]*)\}/g;
+let explicitMatch;
+while ((explicitMatch = explicitBlockRegex.exec(metaContent)) !== null) {
+  const urlField = /url:\s*'([^']+)'/.exec(explicitMatch[2]);
+  if (urlField) {
+    explicitUrlMap.set(explicitMatch[1], urlField[1]);
+  }
+}
 
 // Regex to extract each section block
 const sectionRegex = /\{\s*id:\s*'([^']*)',\s*label:\s*'([^']*)'[\s\S]*?items:\s*\[([\s\S]*?)\]/g;
 const itemRegex = /\{\s*id:\s*'([^']*)',\s*label:\s*'([^']*)'/g;
 
 const urls = [];
+const seenLocs = new Set();
+const seenToolIds = new Set();
 const baseUrl = 'https://zezhatools.com';
 const today = new Date().toISOString().split('T')[0];
+
+function addUrl(entry) {
+  if (seenLocs.has(entry.loc)) return;
+  seenLocs.add(entry.loc);
+  urls.push(entry);
+}
 
 // High priority tools for SEO
 const HIGH_PRIORITY_TOOLS = new Set([
@@ -30,16 +50,23 @@ const HIGH_PRIORITY_TOOLS = new Set([
   'currency-calculator',
   'unit-converter',
   'dob-calculator',
+  'age-calculator',
   'percentage-calculator',
   'fd-calculator',
   'sip-calculator',
   'dev-json-formatter',
   'dev-jwt-decoder',
   'dev-base64',
+  'latex-editor',
+  'timestamp-converter',
+  'cron-helper',
+  'color-tools',
+  'json-diff',
   'govt-scheme-finder',
   'invitation-creator',
   'logo-creator',
-  'create-invoice'
+  'create-invoice',
+  'career-tools'
 ]);
 
 // Standalone pages
@@ -51,11 +78,12 @@ const STANDALONE_SECTIONS = new Set([
   'logo-creator',
   'create-invoice',
   'life-decision-simulator',
-  'products'
+  'products',
+  'career-tools'
 ]);
 
 // Add homepage
-urls.push({
+addUrl({
   loc: `${baseUrl}/`,
   lastmod: today,
   changefreq: 'daily',
@@ -71,7 +99,7 @@ while ((match = sectionRegex.exec(content)) !== null) {
   if (sectionId === 'home') continue;
 
   if (STANDALONE_SECTIONS.has(sectionId)) {
-    urls.push({
+    addUrl({
       loc: `${baseUrl}/${sectionId}`,
       lastmod: today,
       changefreq: 'daily',
@@ -81,7 +109,7 @@ while ((match = sectionRegex.exec(content)) !== null) {
   }
 
   // Section hub page
-  urls.push({
+  addUrl({
     loc: `${baseUrl}/${sectionId}`,
     lastmod: today,
     changefreq: 'daily',
@@ -91,15 +119,28 @@ while ((match = sectionRegex.exec(content)) !== null) {
   let itemMatch;
   while ((itemMatch = itemRegex.exec(itemsText)) !== null) {
     const itemId = itemMatch[1];
+    if (seenToolIds.has(itemId)) continue;
+    seenToolIds.add(itemId);
+    const canonicalPath = explicitUrlMap.get(itemId) || `/${sectionId}/${itemId}`;
     const priority = HIGH_PRIORITY_TOOLS.has(itemId) ? '0.9' : '0.8';
-    urls.push({
-      loc: `${baseUrl}/${sectionId}/${itemId}`,
+    addUrl({
+      loc: `${baseUrl}${canonicalPath}`,
       lastmod: today,
       changefreq: 'weekly',
       priority: priority
     });
   }
 }
+
+// Portal information & settings pages
+['recent', 'contact', 'privacy', 'settings'].forEach(slug => {
+  addUrl({
+    loc: `${baseUrl}/${slug}`,
+    lastmod: today,
+    changefreq: 'monthly',
+    priority: '0.6'
+  });
+});
 
 let xml = `<?xml version="1.0" encoding="UTF-8"?>
 <?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>

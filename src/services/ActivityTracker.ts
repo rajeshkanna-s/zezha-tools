@@ -46,6 +46,7 @@ class ActivityTrackerService {
     // Keep only the latest MAX_EVENTS
     const trimmed = events.slice(-MAX_EVENTS);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+    window.dispatchEvent(new Event('riq-activity-changed'));
   }
 
   /** Record a tool usage event */
@@ -154,6 +155,7 @@ class ActivityTrackerService {
   /** Clear all activity data */
   clear() {
     localStorage.removeItem(STORAGE_KEY);
+    window.dispatchEvent(new Event('riq-activity-changed'));
   }
 }
 

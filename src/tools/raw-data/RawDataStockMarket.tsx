@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { indianStockMarketData } from './indianStockMarketData';
+import { useRawDataPagination, RawDataPaginationBar } from './RawDataPagination';
 
 interface Props { onBack: () => void; }
 
@@ -18,6 +19,8 @@ export const RawDataStockMarket: React.FC<Props> = ({ onBack }) => {
             r.sector.toLowerCase().includes(q) || r.index.toLowerCase().includes(q)
         );
     }, [search]);
+
+    const pagination = useRawDataPagination(filtered, 50);
 
     const cols = ['S.No', 'Company', 'Symbol', 'Index', 'Sector', 'Market Cap', 'Weight'];
     const row = (r: typeof indianStockMarketData[0]) => [r.sNo, r.company, r.symbol, r.index, r.sector, r.marketCap, r.weight];
@@ -68,8 +71,8 @@ export const RawDataStockMarket: React.FC<Props> = ({ onBack }) => {
                     <table className="w-full text-left border-collapse">
                         <thead><tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">{cols.map(c => <th key={c} className="px-5 py-4 font-semibold border-b border-gray-100">{c}</th>)}</tr></thead>
                         <tbody className="divide-y divide-gray-100">
-                            {filtered.length > 0 ? filtered.map((r, i) => (
-                                <tr key={i} className="hover:bg-emerald-50/30 transition-colors">
+                            {pagination.pagedItems.length > 0 ? pagination.pagedItems.map((r, i) => (
+                                <tr key={pagination.startIndex + i} className="hover:bg-emerald-50/30 transition-colors">
                                     <td className="px-5 py-3 text-sm text-gray-500">{r.sNo}</td>
                                     <td className="px-5 py-3 text-sm font-semibold text-gray-900">{r.company}</td>
                                     <td className="px-5 py-3"><span className="font-mono text-xs font-bold px-2 py-1 bg-gray-100 rounded border border-gray-200">{r.symbol}</span></td>
@@ -82,10 +85,18 @@ export const RawDataStockMarket: React.FC<Props> = ({ onBack }) => {
                         </tbody>
                     </table>
                 </div>
-                <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-between items-center text-sm text-gray-500">
-                    <span>Showing {filtered.length} records</span>
-                    <span className="font-mono bg-white px-2 py-1 border border-gray-200 rounded">Source: NSE/BSE</span>
-                </div>
+                <RawDataPaginationBar
+                    page={pagination.page}
+                    pageSize={pagination.pageSize}
+                    totalItems={pagination.totalItems}
+                    totalPages={pagination.totalPages}
+                    startIndex={pagination.startIndex}
+                    endIndex={pagination.endIndex}
+                    onPageChange={pagination.setPage}
+                    onPageSizeChange={pagination.setPageSize}
+                    sourceLabel="Source: NSE/BSE"
+                    totalAllCount={indianStockMarketData.length}
+                />
             </div>
         </div>
     );

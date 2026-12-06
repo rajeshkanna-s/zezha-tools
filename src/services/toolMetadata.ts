@@ -1,3 +1,5 @@
+import { EXTRA_TOOLS_CATALOG } from '@/tools/extraToolCatalog';
+
 export interface ToolMetadata {
   id: string;
   title: string;
@@ -1572,8 +1574,263 @@ export const TOOL_METADATA_MAP: Record<string, ToolMetadata> = {
     description: 'Quick reference guide to monthly statutory payment and return filing due dates for PF (15th), ESI (15th), TDS deposit (7th), and GST (20th).',
     keywords: ['statutory due dates', 'pf payment due date 15th', 'tds deposit due date 7th', 'gst return due date'],
     category: 'DataApplication'
+  },
+
+  // ═══════════════════════════════════════════════════════════════
+  // LATEX, UTILITIES, DESIGN, DATA & CAREER PARITY TOOLS
+  // ═══════════════════════════════════════════════════════════════
+  'latex-editor': {
+    id: 'latex-editor',
+    title: 'Online LaTeX Editor — Write LaTeX, KaTeX Math & Export PDF',
+    shortTitle: 'LaTeX Editor',
+    sectionId: 'convertors',
+    sectionLabel: 'Convertors',
+    url: '/convertors/latex-editor',
+    description: 'Free browser-based LaTeX editor with Article, Report, Beamer Presentation, CV/Résumé, Homework, and Letter templates, live KaTeX math preview, BibTeX references, outline navigation, ZIP import/export, and PDF export.',
+    keywords: ['latex editor online', 'online latex compiler', 'latex to pdf', 'katex editor', 'bibtex editor', 'latex cv template', 'academic paper latex editor'],
+    category: 'UtilitiesApplication',
+    features: ['7 starter templates (Article, Report, Beamer, CV, Homework, Letter, Blank)', '15-button LaTeX formatting toolbar & symbol palette', 'Offline KaTeX math & BibTeX compilation', 'Local project workspace with ZIP import/export and PDF export']
+  },
+  'age-calculator': {
+    id: 'age-calculator',
+    title: 'Age Calculator — Exact Age in Years, Months & Days',
+    shortTitle: 'Age Calculator',
+    sectionId: 'utilities',
+    sectionLabel: 'Utilities',
+    url: '/utilities/age-calculator',
+    description: 'Calculate your exact chronological age in years, months, and days from date of birth with birthday countdown and day-of-week breakdown.',
+    keywords: ['age calculator', 'calculate exact age', 'date of birth calculator', 'chronological age finder', 'birthday countdown'],
+    category: 'UtilitiesApplication'
+  },
+  'timestamp-converter': {
+    id: 'timestamp-converter',
+    title: 'Timestamp Converter — Unix Epoch (s/ms/µs/ns) to Date & Time Zones',
+    shortTitle: 'Timestamp Converter',
+    sectionId: 'utilities',
+    sectionLabel: 'Utilities',
+    url: '/utilities/timestamp-converter',
+    description: 'Convert Unix epoch timestamps (seconds, milliseconds, microseconds, nanoseconds) to ISO 8601 UTC, RFC 2822, relative time, and global IANA time zones.',
+    keywords: ['timestamp converter', 'unix timestamp converter', 'epoch to date', 'milliseconds to date', 'iso 8601 converter', 'timezone timestamp'],
+    category: 'DeveloperApplication'
+  },
+  'color-tools': {
+    id: 'color-tools',
+    title: 'Color Picker & Converter — HEX, RGB, HSL, HSV, OKLCH & Harmonies',
+    shortTitle: 'Color Picker',
+    sectionId: 'design-tools',
+    sectionLabel: 'Design & CSS',
+    url: '/design-tools/color-tools',
+    description: 'Interactive color picker, converter, harmony generator, tints/shades scale, and CSS variable exporter for HEX, RGB, HSL, HSV, and OKLCH colors.',
+    keywords: ['color picker', 'hex to rgb', 'oklch color converter', 'color harmonies generator', 'tints and shades generator', 'hsl color picker'],
+    category: 'DesignApplication'
+  },
+  'json-diff': {
+    id: 'json-diff',
+    title: 'JSON Diff — Semantic Key-Order-Ignored JSON Comparison Tool',
+    shortTitle: 'JSON Diff',
+    sectionId: 'data-tools',
+    sectionLabel: 'Data & CSV',
+    url: '/data-tools/json-diff',
+    description: 'Compare two JSON documents structurally with semantic key-sorting, side-by-side or unified diff views, whitespace/case toggles, and patch download.',
+    keywords: ['json diff', 'compare json online', 'semantic json diff', 'json compare ignore key order', 'json patch diff'],
+    category: 'DeveloperApplication'
+  },
+  'zezha-talent-career': {
+    id: 'zezha-talent-career',
+    title: 'Zezha Talent — Engineering & Tech Career Hub',
+    shortTitle: 'Zezha Talent — Career',
+    sectionId: 'career-tools',
+    sectionLabel: 'Career',
+    url: '/career-tools',
+    description: 'Explore Zezha Talent career opportunities, build your developer CV in our LaTeX Editor, and prepare transparent PDFs & signatures locally.',
+    keywords: ['zezha talent', 'tech careers', 'developer resume builder', 'software engineer opportunities', 'zezha technology'],
+    category: 'BusinessApplication'
+  },
+
+  // ═══════════════════════════════════════════════════════════════
+  // JELLYKIT CANONICAL ALIASES (DEDUPLICATED CANONICAL URLS)
+  // ═══════════════════════════════════════════════════════════════
+  'image-compress': {
+    id: 'image-compress',
+    title: 'Image Compressor — Reduce JPG, PNG & WebP Size Locally',
+    shortTitle: 'Image Compressor',
+    sectionId: 'convertors',
+    sectionLabel: 'Convertors',
+    url: '/convertors/compress-image',
+    description: 'Compress JPG, PNG, WebP, and AVIF images locally in your browser with live preview and target file size control.',
+    keywords: ['image compressor', 'compress image online', 'reduce image size', 'webp compressor'],
+    category: 'MultimediaApplication'
+  },
+  'images-to-pdf': {
+    id: 'images-to-pdf',
+    title: 'Images to PDF Converter — Combine JPG, PNG & WebP into PDF',
+    shortTitle: 'Images to PDF',
+    sectionId: 'convertors',
+    sectionLabel: 'Convertors',
+    url: '/convertors/image-to-pdf',
+    description: 'Convert multiple JPG, PNG, and WebP images into a crisp printable PDF locally with page orientation and margin controls.',
+    keywords: ['images to pdf', 'jpg to pdf', 'png to pdf', 'combine images to pdf'],
+    category: 'UtilitiesApplication'
+  },
+  'pdf-to-images': {
+    id: 'pdf-to-images',
+    title: 'PDF to Images Converter — Export PDF Pages as PNG or JPG',
+    shortTitle: 'PDF to Images',
+    sectionId: 'convertors',
+    sectionLabel: 'Convertors',
+    url: '/convertors/pdf-to-image',
+    description: 'Render every page of a PDF document into high-resolution PNG or JPEG images inside your browser.',
+    keywords: ['pdf to images', 'pdf to png', 'pdf to jpg', 'convert pdf pages to images'],
+    category: 'UtilitiesApplication'
+  },
+  'pdf-editor': {
+    id: 'pdf-editor',
+    title: 'PDF Editor — Add Text, Signatures & Annotations Locally',
+    shortTitle: 'PDF Editor',
+    sectionId: 'convertors',
+    sectionLabel: 'Convertors',
+    url: '/convertors/edit-pdf',
+    description: 'Edit PDF documents in your browser: insert text, draw or place signatures, highlight sections, and export cleanly.',
+    keywords: ['pdf editor online', 'edit pdf free', 'annotate pdf', 'sign pdf online'],
+    category: 'UtilitiesApplication'
+  },
+  'pdf-delete-pages': {
+    id: 'pdf-delete-pages',
+    title: 'Delete PDF Pages — Remove Unwanted Pages from Any PDF',
+    shortTitle: 'Delete Pages',
+    sectionId: 'convertors',
+    sectionLabel: 'Convertors',
+    url: '/convertors/delete-pdf-pages',
+    description: 'Select and delete unwanted pages from PDF files locally without uploading documents to external servers.',
+    keywords: ['delete pdf pages', 'remove pages from pdf', 'pdf page remover'],
+    category: 'UtilitiesApplication'
+  },
+  'pdf-organizer': {
+    id: 'pdf-organizer',
+    title: 'PDF Page Organizer — Reorder, Rotate & Manage PDF Pages',
+    shortTitle: 'Page Organizer',
+    sectionId: 'convertors',
+    sectionLabel: 'Convertors',
+    url: '/convertors/organize-pdf',
+    description: 'Visually reorder, rotate, duplicate, and organize PDF pages using drag-and-drop in your browser.',
+    keywords: ['organize pdf pages', 'reorder pdf', 'rotate pdf pages'],
+    category: 'UtilitiesApplication'
+  },
+  'diff-checker': {
+    id: 'diff-checker',
+    title: 'Diff Checker — Side-by-Side Code & Text Comparison',
+    shortTitle: 'Diff Checker',
+    sectionId: 'dev-toolkit',
+    sectionLabel: 'Developer Toolkit',
+    url: '/dev-toolkit/dev-code-diff',
+    description: 'Compare code, JSON, or text snippets side by side or inline with syntax-aware diff highlighting.',
+    keywords: ['diff checker', 'code diff online', 'compare code', 'text compare'],
+    category: 'DeveloperApplication'
+  },
+  'text-diff': {
+    id: 'text-diff',
+    title: 'Text Diff Checker — Compare Two Text Documents Online',
+    shortTitle: 'Text Diff',
+    sectionId: 'dev-toolkit',
+    sectionLabel: 'Developer Toolkit',
+    url: '/dev-toolkit/dev-text-diff',
+    description: 'Compare two versions of any text line-by-line to inspect additions and deletions privately in your browser.',
+    keywords: ['text diff', 'compare text online', 'line diff checker'],
+    category: 'UtilitiesApplication'
+  },
+  'base64': {
+    id: 'base64',
+    title: 'Base64 Encoder & Decoder — Text, Files & Data URIs',
+    shortTitle: 'Base64 Encoder',
+    sectionId: 'dev-toolkit',
+    sectionLabel: 'Developer Toolkit',
+    url: '/dev-toolkit/dev-base64',
+    description: 'Encode text or binary files to Base64 strings and Data URIs or decode Base64 payloads back cleanly.',
+    keywords: ['base64 encoder', 'base64 decoder', 'encode base64 online', 'data uri base64'],
+    category: 'DeveloperApplication'
+  },
+  'url-encoder': {
+    id: 'url-encoder',
+    title: 'URL Encoder & Decoder — Percent-Encode URLs & Query Params',
+    shortTitle: 'URL Encoder',
+    sectionId: 'dev-toolkit',
+    sectionLabel: 'Developer Toolkit',
+    url: '/dev-toolkit/dev-url-encoder',
+    description: 'Percent-encode URL strings and decode query string parameters instantaneously inside your browser.',
+    keywords: ['url encoder', 'url decoder', 'percent encode url', 'query string parser'],
+    category: 'DeveloperApplication'
+  },
+  'cron-helper': {
+    id: 'cron-helper',
+    title: 'Cron Expression Helper — Human Schedule Explainer & Next Runs',
+    shortTitle: 'Cron Expression Helper',
+    sectionId: 'dev-toolkit',
+    sectionLabel: 'Developer Toolkit',
+    url: '/dev-toolkit/dev-cron-builder',
+    description: 'Write, test, and explain 5-field and 6-field cron expressions including @daily/@hourly macros with next 10 run timestamps.',
+    keywords: ['cron helper', 'cron expression generator', 'cron schedule next runs', 'crontab guru alternative'],
+    category: 'DeveloperApplication'
+  },
+  'json-path': {
+    id: 'json-path',
+    title: 'JSONPath Tester — Query JSON Objects with Filter Expressions',
+    shortTitle: 'JSONPath Tester',
+    sectionId: 'dev-toolkit',
+    sectionLabel: 'Developer Toolkit',
+    url: '/dev-toolkit/dev-json-path',
+    description: 'Evaluate JSONPath queries ($.store.book[?(@.price < 10)], recursive .., slices, and filters) or inspect paths in an interactive JSON tree.',
+    keywords: ['jsonpath tester', 'json path finder', 'query json online', 'jsonpath filter expression'],
+    category: 'DeveloperApplication'
+  },
+  'json-flatten': {
+    id: 'json-flatten',
+    title: 'JSON Flattener — Convert Nested JSON to Dot-Path Keys',
+    shortTitle: 'JSON Flatten',
+    sectionId: 'dev-toolkit',
+    sectionLabel: 'Developer Toolkit',
+    url: '/dev-toolkit/dev-json-flattener',
+    description: 'Flatten nested JSON objects into single-level dot-notation key/value pairs locally.',
+    keywords: ['json flatten', 'flatten nested json', 'json dot path converter'],
+    category: 'DeveloperApplication'
   }
 };
+
+const SECTION_CATEGORY_MAP: Record<string, string> = {
+  'image-tools': 'MultimediaApplication',
+  'media-tools': 'MultimediaApplication',
+  'convertors': 'UtilitiesApplication',
+  'data-tools': 'DeveloperApplication',
+  'dev-toolkit': 'DeveloperApplication',
+  'text-tools': 'UtilitiesApplication',
+  'design-tools': 'DesignApplication',
+  'file-tools': 'UtilitiesApplication',
+  'utilities': 'UtilitiesApplication',
+  'business-tools': 'BusinessApplication',
+  'social-tools': 'DesignApplication',
+  'security-tools': 'SecurityApplication',
+};
+
+for (const item of EXTRA_TOOLS_CATALOG) {
+  if (!TOOL_METADATA_MAP[item.id]) {
+    TOOL_METADATA_MAP[item.id] = {
+      id: item.id,
+      title: `${item.label} — Free Online Tool`,
+      shortTitle: item.label,
+      sectionId: item.sectionId,
+      sectionLabel: item.sectionLabel,
+      url: `/${item.sectionId}/${item.id}`,
+      description: `${item.desc} Runs 100% locally in your browser — fast, mobile-friendly, and works offline.`,
+      keywords: [
+        item.label.toLowerCase(),
+        item.id.replace(/-/g, ' '),
+        item.sectionLabel.toLowerCase(),
+        'free online tool',
+        'offline browser tool',
+      ],
+      category: SECTION_CATEGORY_MAP[item.sectionId] || 'UtilitiesApplication',
+    };
+  }
+}
 
 /** Helper to retrieve metadata for any tool by id */
 export function getToolMetadata(toolId: string): ToolMetadata | undefined {

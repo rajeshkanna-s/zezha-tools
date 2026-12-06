@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { ArrowLeft, Copy, RefreshCw, Star, Search, SlidersHorizontal, CheckCircle2, ArrowRightLeft } from 'lucide-react';
 import {
     LENGTH_UNITS, AREA_UNITS, WEIGHT_UNITS, VOLUME_UNITS,
-    SPEED_UNITS, TIME_UNITS, DATA_UNITS,
+    SPEED_UNITS, TIME_UNITS, DATA_UNITS, PRESSURE_UNITS, ENERGY_UNITS, ANGLE_UNITS,
     formatResult, convertTempAll, type TempUnit
 } from './converters';
 
@@ -10,9 +10,9 @@ interface UnitConverterPageProps {
     onBack: () => void;
 }
 
-type Category = 'Length' | 'Area' | 'Weight' | 'Volume' | 'Temperature' | 'Speed' | 'Time' | 'Data';
+type Category = 'Length' | 'Area' | 'Weight' | 'Volume' | 'Temperature' | 'Speed' | 'Time' | 'Data' | 'Pressure' | 'Energy' | 'Angle';
 
-const CATEGORIES: Category[] = ['Length', 'Area', 'Weight', 'Volume', 'Temperature', 'Speed', 'Time', 'Data'];
+const CATEGORIES: Category[] = ['Length', 'Area', 'Weight', 'Volume', 'Temperature', 'Speed', 'Time', 'Data', 'Pressure', 'Energy', 'Angle'];
 
 const CATEGORY_ICONS: Record<Category, string> = {
     Length: '📏',
@@ -23,6 +23,9 @@ const CATEGORY_ICONS: Record<Category, string> = {
     Speed: '⚡',
     Time: '⏱️',
     Data: '💾',
+    Pressure: '🌀',
+    Energy: '🔋',
+    Angle: '🧭',
 };
 
 const CATEGORY_GRADIENTS: Record<Category, string> = {
@@ -34,6 +37,9 @@ const CATEGORY_GRADIENTS: Record<Category, string> = {
     Speed: 'from-yellow-500 to-amber-400',
     Time: 'from-indigo-500 to-blue-400',
     Data: 'from-fuchsia-500 to-pink-400',
+    Pressure: 'from-sky-500 to-indigo-500',
+    Energy: 'from-orange-500 to-amber-500',
+    Angle: 'from-teal-500 to-emerald-500',
 };
 
 const CATEGORY_MAP: Record<Exclude<Category, 'Temperature'>, any> = {
@@ -43,7 +49,10 @@ const CATEGORY_MAP: Record<Exclude<Category, 'Temperature'>, any> = {
     Volume: VOLUME_UNITS,
     Speed: SPEED_UNITS,
     Time: TIME_UNITS,
-    Data: DATA_UNITS
+    Data: DATA_UNITS,
+    Pressure: PRESSURE_UNITS,
+    Energy: ENERGY_UNITS,
+    Angle: ANGLE_UNITS,
 };
 
 export const UnitConverterPage: React.FC<UnitConverterPageProps> = ({ onBack }) => {
@@ -57,12 +66,13 @@ export const UnitConverterPage: React.FC<UnitConverterPageProps> = ({ onBack }) 
 
     const [favorites, setFavorites] = useState<Record<Category, string[]>>(() => {
         try {
-            const saved = localStorage.getItem('riq-converter-favs');
-            return saved ? JSON.parse(saved) : {
-                Length: [], Area: [], Weight: [], Volume: [], Temperature: [], Speed: [], Time: [], Data: []
+            const emptyFavs: Record<Category, string[]> = {
+                Length: [], Area: [], Weight: [], Volume: [], Temperature: [], Speed: [], Time: [], Data: [], Pressure: [], Energy: [], Angle: [],
             };
+            const saved = localStorage.getItem('riq-converter-favs');
+            return saved ? { ...emptyFavs, ...JSON.parse(saved) } : emptyFavs;
         } catch {
-            return { Length: [], Area: [], Weight: [], Volume: [], Temperature: [], Speed: [], Time: [], Data: [] };
+            return { Length: [], Area: [], Weight: [], Volume: [], Temperature: [], Speed: [], Time: [], Data: [], Pressure: [], Energy: [], Angle: [] };
         }
     });
 

@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { indianCarsData } from './indianCarsData';
+import { useRawDataPagination, RawDataPaginationBar } from './RawDataPagination';
 
 interface Props { onBack: () => void; }
 const fmt = (n: number) => '₹' + n.toLocaleString('en-IN');
@@ -35,6 +36,8 @@ export const RawDataIndianCars: React.FC<Props> = ({ onBack }) => {
         }
         return data;
     }, [search, brandFilter, fuelFilter, segmentFilter]);
+
+    const pagination = useRawDataPagination(filtered, 50);
 
     const cityLabel: Record<string, string> = { delhi: 'Delhi', mumbai: 'Mumbai', bangalore: 'Bangalore', chennai: 'Chennai', hyderabad: 'Hyderabad', kolkata: 'Kolkata', pune: 'Pune', ahmedabad: 'Ahmedabad' };
     const getOnRoad = (r: typeof indianCarsData[0]) => {
@@ -138,8 +141,8 @@ export const RawDataIndianCars: React.FC<Props> = ({ onBack }) => {
                             {cols.map(c => <th key={c} className="px-3 py-3 font-semibold border-b border-gray-100 whitespace-nowrap">{c}</th>)}
                         </tr></thead>
                         <tbody className="divide-y divide-gray-100">
-                            {filtered.length > 0 ? filtered.map((r, i) => (
-                                <tr key={i} className="hover:bg-indigo-50/30 transition-colors">
+                            {pagination.pagedItems.length > 0 ? pagination.pagedItems.map((r, i) => (
+                                <tr key={pagination.startIndex + i} className="hover:bg-indigo-50/30 transition-colors">
                                     <td className="px-3 py-2 text-xs text-gray-400">{r.sNo}</td>
                                     <td className="px-3 py-2 text-xs font-bold text-gray-900">{r.make}</td>
                                     <td className="px-3 py-2 text-xs font-semibold text-indigo-700">{r.model}</td>
@@ -155,9 +158,17 @@ export const RawDataIndianCars: React.FC<Props> = ({ onBack }) => {
                         </tbody>
                     </table>
                 </div>
-                <div className="p-4 border-t border-gray-100 bg-gray-50 flex flex-wrap justify-between items-center text-sm text-gray-500 gap-2">
-                    <span>Showing {filtered.length} of {indianCarsData.length} variants</span>
-                </div>
+                <RawDataPaginationBar
+                    page={pagination.page}
+                    pageSize={pagination.pageSize}
+                    totalItems={pagination.totalItems}
+                    totalPages={pagination.totalPages}
+                    startIndex={pagination.startIndex}
+                    endIndex={pagination.endIndex}
+                    onPageChange={pagination.setPage}
+                    onPageSizeChange={pagination.setPageSize}
+                    totalAllCount={indianCarsData.length}
+                />
             </div>
         </div>
     );

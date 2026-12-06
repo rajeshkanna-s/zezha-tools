@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="zt-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#4338ca" />
+      <stop offset="100%" stop-color="#7c3aed" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#zt-grad)" />
+  <path d="M144 152h224c11 0 18 12 11 21L216 320h152c11 0 20 9 20 20s-9 20-20 20H144c-11 0-18-12-11-21l163-147H144c-11 0-20-9-20-20s9-20 20-20z" fill="#ffffff" />
+  <circle cx="380" cy="132" r="22" fill="#34d399" />
+</svg>

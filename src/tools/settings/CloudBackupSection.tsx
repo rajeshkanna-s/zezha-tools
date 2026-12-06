@@ -441,12 +441,12 @@ export const CloudBackupSection: React.FC = () => {
       </div>
 
       {/* Privacy info */}
-      <div className="mt-3 bg-blue-50/60 border border-blue-100 rounded-xl p-3.5 flex gap-3 text-xs text-blue-700">
+      <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex gap-3 text-xs text-blue-700">
         <Shield className="shrink-0 mt-0.5 text-blue-400" size={15} />
         <div className="leading-relaxed">
           <strong>Privacy:</strong> Backups are stored in a private
-          <code className="px-1 py-0.5 bg-blue-100/80 rounded text-[10px] font-mono mx-0.5">appDataFolder</code>
-          on your Google Drive. Only ReportIQ can access them — they're invisible in your Drive.
+          <code className="px-1 py-0.5 bg-blue-100 rounded text-[10px] font-mono mx-0.5">appDataFolder</code>
+          on your Google Drive. Only Zezha Tools can access them — they&apos;re invisible in your Drive.
         </div>
       </div>
 

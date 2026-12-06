@@ -8,6 +8,7 @@ const sectionRegex = /\{\s*id:\s*'([^']*)',\s*label:\s*'([^']*)'[\s\S]*?items:\s
 const itemRegex = /\{\s*id:\s*'([^']*)',\s*label:\s*'([^']*)'/g;
 
 const toolRedirects = [];
+const seenFlat = new Set();
 let match;
 while ((match = sectionRegex.exec(content)) !== null) {
   const sectionId = match[1];
@@ -18,6 +19,8 @@ while ((match = sectionRegex.exec(content)) !== null) {
   let itemMatch;
   while ((itemMatch = itemRegex.exec(itemsText)) !== null) {
     const itemId = itemMatch[1];
+    if (seenFlat.has(itemId)) continue;
+    seenFlat.add(itemId);
     toolRedirects.push(`/${itemId} /${sectionId}/${itemId} 301!`);
   }
 }

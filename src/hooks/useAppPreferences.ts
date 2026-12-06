@@ -20,6 +20,9 @@ export interface AppPreferences {
   currencySymbol: string;
   defaultDomainOnLogin: string; // domain id or '' for home
   sidebarDensity: 'compact' | 'default';
+  sidebarCollapsed: boolean;
+  recentFilesEnabled: boolean;
+  keepRecentFileCopies: boolean;
   soundEffects: boolean;
   animationsEnabled: boolean;
 }
@@ -32,23 +35,30 @@ const DEFAULT_PREFS: AppPreferences = {
   currencySymbol: '₹',
   defaultDomainOnLogin: '',
   sidebarDensity: 'default',
+  sidebarCollapsed: false,
+  recentFilesEnabled: true,
+  keepRecentFileCopies: false,
   soundEffects: true,
   animationsEnabled: true,
 };
 
-const notifyChange = () => window.dispatchEvent(new Event('riq-prefs-changed'));
+const notifyChange = () => {
+  if (typeof window !== 'undefined') {
+    queueMicrotask(() => window.dispatchEvent(new Event('riq-prefs-changed')));
+  }
+};
 
 /* ── Apply preferences to the DOM ─────────────────────────────── */
 function applyToDOM(prefs: AppPreferences) {
   const root = document.documentElement;
 
-  // 1. Theme: set data-theme attribute
-  if (prefs.theme === 'system') {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-  } else {
-    root.setAttribute('data-theme', prefs.theme);
-  }
+  // 1. Theme: set data-theme attribute & .dark class for Tailwind dark variant
+  const resolvedTheme =
+    prefs.theme === 'system'
+      ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : prefs.theme;
+  root.setAttribute('data-theme', resolvedTheme);
+  root.classList.toggle('dark', resolvedTheme === 'dark');
 
   // 2. Font size: set data-font-size attribute
   root.setAttribute('data-font-size', prefs.fontSize);
@@ -77,6 +87,7 @@ export function useAppPreferences() {
         setPrefs(merged);
         applyToDOM(merged);
       } else {
+        setPrefs(DEFAULT_PREFS);
         applyToDOM(DEFAULT_PREFS);
       }
     } catch {
@@ -98,7 +109,9 @@ export function useAppPreferences() {
       const raw = localStorage.getItem(STORAGE_KEY);
       const current = raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : DEFAULT_PREFS;
       if (current.theme === 'system') {
-        document.documentElement.setAttribute('data-theme', mq.matches ? 'dark' : 'light');
+        const nextTheme = mq.matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', nextTheme);
+        document.documentElement.classList.toggle('dark', nextTheme === 'dark');
       }
     };
     mq.addEventListener('change', mqHandler);
