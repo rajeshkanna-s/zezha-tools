@@ -20,16 +20,17 @@ import {
     Package, Terminal, Shield
 } from 'lucide-react';
 import { EXTRA_TOOLS_CATALOG } from './extraToolCatalog';
+import { getToolIcon, getToolAccentColor } from './toolIcons';
 
-const toDashboardTools = (sectionId: string, icon: React.FC<{ size?: number }>): DashboardTool[] =>
+const toDashboardTools = (sectionId: string, fallbackIcon: React.FC<{ size?: number }>): DashboardTool[] =>
     EXTRA_TOOLS_CATALOG
         .filter((t) => t.sectionId === sectionId)
         .map((t) => ({
             id: t.id,
-            icon,
+            icon: getToolIcon(t.id, t.label, fallbackIcon),
             title: t.label,
             desc: t.desc,
-            color: t.color,
+            color: getToolAccentColor(t.id),
         }));
 
 export interface DashboardTool {

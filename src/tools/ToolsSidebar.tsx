@@ -32,6 +32,7 @@ import { getToolMetadata } from '@/services/toolMetadata';
 import { usePwa } from '@/hooks/usePwa';
 import { getRecentFiles, RECENT_FILES_EVENT } from '@/services/recentFilesStore';
 import { activityTracker } from '@/services/ActivityTracker';
+import { resolveMenuIcon } from './toolIcons';
 
 export interface MenuItem { id: string; label: string; icon: React.FC<{ size?: number; className?: string }>; externalUrl?: string; }
 export interface MenuSection {
@@ -41,7 +42,7 @@ export interface MenuSection {
     externalUrl?: string;
 }
 
-export const MENU_SECTIONS: MenuSection[] = [
+const RAW_MENU_SECTIONS: MenuSection[] = [
     {
         id: 'home', label: 'Home', icon: Home, items: [],
     },
@@ -935,6 +936,14 @@ export const MENU_SECTIONS: MenuSection[] = [
         id: 'products', label: 'Products', icon: ShoppingCart, items: [],
     },
 ];
+
+export const MENU_SECTIONS: MenuSection[] = RAW_MENU_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.map((item) => ({
+        ...item,
+        icon: resolveMenuIcon(item.id, item.icon),
+    })),
+}));
 
 /* ── Per-section icon colors (bg + text) ── */
 const SECTION_COLORS: Record<string, { bg: string; text: string }> = {
