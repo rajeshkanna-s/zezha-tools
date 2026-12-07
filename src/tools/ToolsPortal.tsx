@@ -1,10 +1,12 @@
 import React, { useState, useRef, useEffect, Suspense } from 'react';
-import { Menu, ArrowLeft, Receipt, ExternalLink, Brain, Search } from 'lucide-react';
+import { Menu, ArrowLeft, Receipt, ExternalLink, Brain, Search, Star, ChevronRight } from 'lucide-react';
 import { ToolsLayout } from './ToolsLayout';
 import { ToolsSidebar, MENU_SECTIONS } from './ToolsSidebar';
 import { useCustomTools } from '@/hooks/useCustomTools';
+import { useFavouriteTools } from '@/hooks/useFavouriteTools';
 import { useAppPreferences } from '@/hooks/useAppPreferences';
 import { activityTracker } from '@/services/ActivityTracker';
+import { onToolHandoffRequest } from '@/utils/toolHandoff';
 import { EXTRA_TOOL_COMPONENTS } from './extraToolRegistry';
 import { useLazyToolMetadata } from '@/services/lazyToolMetadata';
 import {
@@ -22,6 +24,16 @@ if (typeof window !== 'undefined' && (window.location.pathname === '/' || window
 }
 const LazySectionView = lazyWithPrefetch(() => import('./LazySectionView').then(m => ({ default: m.LazySectionView })));
 const CommandPalette = lazyWithPrefetch(() => import('./CommandPalette').then(m => ({ default: m.CommandPalette })));
+const ToolSeoGuide = lazyWithPrefetch(() => import('@/components/ToolSeoGuide').then(m => ({ default: m.ToolSeoGuide })));
+
+const TOP_SEO_GUIDE_IDS = new Set([
+  'edit-pdf', 'compress-pdf', 'merge-pdf', 'split-pdf', 'pdf-to-image',
+  'image-to-pdf', 'word-to-pdf', 'remove-background', 'compress-image',
+  'photo-editor', 'image-crop', 'audio-trimmer', 'video-trim', 'video-to-gif',
+  'emi-calculator', 'loan-calculator', 'sip-calculator', 'fd-calculator',
+  'gst-vat-calculator', 'income-tax-estimator', 'tds-calculator',
+  'bmi-calculator', 'age-calculator', 'qr-generator', 'password-generator',
+]);
 
 const LifeDecisionSimulatorPage = lazyWithPrefetch(() => import('./life-decision/LifeDecisionSimulatorPage').then(m => ({ default: m.LifeDecisionSimulatorPage })));
 
@@ -486,6 +498,7 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
   const [cmdEverOpened, setCmdEverOpened] = useState(false);
   const { ready: metaReady, getMeta } = useLazyToolMetadata();
   const { hiddenIds } = useCustomTools();
+  const { isFavourite, toggleFavourite } = useFavouriteTools();
   useAppPreferences();
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -791,6 +804,15 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
     activityTracker.trackUsage(toolId, toolMeta?.label || toolId, resolvedSectionId, sectionInfo?.sectionLabel);
   };
 
+  // ── Listen for in-memory "Continue to..." studio handoffs ──
+  const selectToolRef = React.useRef(handleSelectTool);
+  selectToolRef.current = handleSelectTool;
+  useEffect(() => {
+    return onToolHandoffRequest((toolId) => {
+      selectToolRef.current(toolId);
+    });
+  }, []);
+
   const handleSelectSection = (sectionId: string) => {
     setActiveSection(sectionId);
     setActiveTool(null);
@@ -818,14 +840,65 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
 
     if (activeTool && TOOL_COMPONENTS[activeTool]) {
       const ToolComponent = TOOL_COMPONENTS[activeTool] as any;
+      const toolInfo = TOOL_TO_SECTION[activeTool];
+      const activeMetaItem = MENU_SECTIONS.flatMap(s => s.items).find(i => i.id === activeTool);
+      const pinned = isFavourite(activeTool);
       return (
         <div key={activeTool} className="flex flex-col h-full">
+          {/* Compact Tool Breadcrumb + 1-Click Pin Bar (Desktop) */}
+          <div className="hidden md:flex items-center justify-between gap-2 px-4 py-1.5 bg-white/90 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800 text-xs shrink-0">
+            <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 min-w-0">
+              <button
+                type="button"
+                onClick={() => handleSelectSection('home')}
+                className="hover:text-primary font-semibold cursor-pointer"
+              >
+                Home
+              </button>
+              {toolInfo && (
+                <>
+                  <ChevronRight size={12} className="text-slate-300 shrink-0" />
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSection(toolInfo.sectionId)}
+                    className="hover:text-primary font-semibold truncate cursor-pointer"
+                  >
+                    {toolInfo.sectionLabel}
+                  </button>
+                </>
+              )}
+              <ChevronRight size={12} className="text-slate-300 shrink-0" />
+              <span className="font-bold text-slate-800 dark:text-slate-100 truncate">
+                {activeMetaItem?.label || activeTool}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => toggleFavourite(activeTool)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                  pinned
+                    ? 'border-amber-300 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-amber-300 hover:text-amber-600'
+                }`}
+                title={pinned ? 'Unpin from Home Favorites' : 'Pin to Home Favorites'}
+              >
+                <Star size={12} className={pinned ? 'fill-amber-400 text-amber-500' : ''} />
+                <span>{pinned ? 'Pinned' : 'Pin Tool'}</span>
+              </button>
+            </div>
+          </div>
           <div className="flex-1 overflow-y-auto">
             <ToolErrorBoundary targetPath={getTargetUrl(activeSection, activeTool)}>
               <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading...</div>}>
                 <ToolComponent />
               </Suspense>
             </ToolErrorBoundary>
+            {TOP_SEO_GUIDE_IDS.has(activeTool) && (
+              <Suspense fallback={null}>
+                <ToolSeoGuide toolId={activeTool} onSelectTool={handleSelectTool} />
+              </Suspense>
+            )}
           </div>
         </div>
       );
@@ -1072,6 +1145,16 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
               </a>
             </div>
             <div className="flex items-center gap-1 shrink-0">
+              {activeTool && (
+                <button
+                  onClick={() => toggleFavourite(activeTool)}
+                  className="w-9 h-9 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-500 transition-colors"
+                  aria-label={isFavourite(activeTool) ? 'Unpin tool' : 'Pin tool'}
+                  title={isFavourite(activeTool) ? 'Unpin from Favorites' : 'Pin to Favorites'}
+                >
+                  <Star size={17} className={isFavourite(activeTool) ? 'fill-amber-400 text-amber-500' : ''} />
+                </button>
+              )}
               <button
                 onMouseEnter={prefetchCommandPalette}
                 onTouchStart={prefetchCommandPalette}

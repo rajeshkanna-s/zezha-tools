@@ -7,12 +7,21 @@ import {
   Underline, Strikethrough, Circle, Minus, ArrowUpRight, Check, StickyNote,
   Search, Layers, FileText, Copy, Eye, Plus, ArrowUp, ArrowDown, Bold, Italic,
   AlignLeft, AlignCenter, AlignRight, Printer, Maximize, FilePlus2, FormInput,
-  PanelLeftClose, PanelLeftOpen, Sparkles
+  PanelLeftClose, PanelLeftOpen, Sparkles, SlidersHorizontal, RotateCcw, HardDrive, ScanText
 } from 'lucide-react';
 import { getPdfJs } from '@/utils/pdfWorker';
+import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
 import { downloadBlob, formatBytes } from './shared/download';
+import { ContinueToBar } from './shared/ContinueToBar';
 import { SignatureModal } from './pdf-editor/SignatureModal';
 import { detectPdfFormFields, exportEditedPdf } from './pdf-editor/pdfExportEngine';
+import {
+  clearPdfDraft,
+  formatRelativeDraftTime,
+  loadPdfDraft,
+  savePdfDraft,
+  type PdfEditorDraft,
+} from './pdf-editor/draftStore';
 import {
   COLOR_SWATCHES,
   HIGHLIGHT_SWATCHES,
@@ -24,6 +33,7 @@ import {
   type EditorPage,
   type EditorTool,
   type FontFamilyKey,
+  type FormFieldKind,
   type FormMarkKind,
   type PointPt,
   type SearchHit,
@@ -86,6 +96,7 @@ const TOOL_BUTTONS: { id: EditorTool; icon: React.FC<{ size?: number }>; label: 
   { id: 'shape', icon: Square, label: 'Shapes', keyHint: 'O', group: 'insert' },
   { id: 'stamp', icon: Stamp, label: 'Stamps', keyHint: 'M', group: 'insert' },
   { id: 'form-mark', icon: Check, label: 'Check / Date', keyHint: 'K', group: 'insert' },
+  { id: 'form-field', icon: FormInput, label: 'Form Field', keyHint: 'F', group: 'insert' },
   { id: 'signature', icon: PenTool, label: 'Signature', keyHint: 'G', group: 'insert' },
   { id: 'image', icon: ImageIcon, label: 'Image', keyHint: 'I', group: 'insert' },
   { id: 'note', icon: StickyNote, label: 'Note', keyHint: 'N', group: 'insert' },
@@ -126,9 +137,17 @@ export const EditPdf: React.FC = () => {
   const [customStampText, setCustomStampText] = useState('APPROVED');
   const [stampIncludeDate, setStampIncludeDate] = useState(true);
   const [formMarkKind, setFormMarkKind] = useState<FormMarkKind>('check');
+  const [formFieldKind, setFormFieldKind] = useState<FormFieldKind>('text');
 
-  // Detected PDF text blocks (for Edit Text mode) & Form Fields
+  // Detected PDF text blocks (for Edit Text mode), OCR layer & Form Fields
   const [detectedText, setDetectedText] = useState<DetectedTextBlock[]>([]);
+  const [ocrBlocksByPage, setOcrBlocksByPage] = useState<Record<string, DetectedTextBlock[]>>({});
+  const [showOcrModal, setShowOcrModal] = useState(false);
+  const [ocrScope, setOcrScope] = useState<'current' | 'all'>('current');
+  const [ocrLang, setOcrLang] = useState('eng');
+  const [ocrRunning, setOcrRunning] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrStatusText, setOcrStatusText] = useState('');
   const [formFields, setFormFields] = useState<DetectedFormField[]>([]);
   const [flattenForms, setFlattenForms] = useState(false);
   const [includeNotes, setIncludeNotes] = useState(true);
@@ -143,7 +162,13 @@ export const EditPdf: React.FC = () => {
   // UI Panels & Modals
   const [leftTab, setLeftTab] = useState<'pages' | 'forms' | 'layers'>('pages');
   const [showLeftPanel, setShowLeftPanel] = useState(true);
+  const [mobileDrawer, setMobileDrawer] = useState<'none' | 'left' | 'inspector'>('none');
   const [showSigModal, setShowSigModal] = useState(false);
+
+  // IndexedDB crash-recovery auto-save state
+  const [pendingDraft, setPendingDraft] = useState<PdfEditorDraft | null>(null);
+  const [resumingDraft, setResumingDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [showWatermarkModal, setShowWatermarkModal] = useState(false);
   const [wmText, setWmText] = useState('CONFIDENTIAL');
   const [wmColor, setWmColor] = useState('#64748b');
@@ -312,6 +337,7 @@ export const EditPdf: React.FC = () => {
       setActivePageIdx(0);
       setAnnotations([]);
       setFormFields(forms);
+      setOcrBlocksByPage({});
       setHistory([{ pages: initialPages, annotations: [] }]);
       setHistIdx(0);
       setSelectedId(null);
@@ -346,6 +372,7 @@ export const EditPdf: React.FC = () => {
     setAnnotations([]);
     setFormFields([]);
     setDetectedText([]);
+    setOcrBlocksByPage({});
     setHistory([{ pages: [firstPage], annotations: [] }]);
     setHistIdx(0);
     setSelectedId(null);
@@ -355,6 +382,111 @@ export const EditPdf: React.FC = () => {
     setErrorMsg('');
     setStatusMsg('Created blank PDF — click anywhere to add text, shapes, stamps, or signatures');
   };
+
+  /* ─── Auto-consume in-memory PDF handoff on mount ─── */
+  useEffect(() => {
+    const handoff = consumeToolHandoff('edit-pdf');
+    if (handoff?.file) {
+      void loadPdfFile([handoff.file]);
+    }
+  }, [loadPdfFile]);
+
+  const handoffEditedPdf = async (targetToolId: string) => {
+    setExporting(true);
+    setErrorMsg('');
+    try {
+      const bytes = await exportEditedPdf({
+        sourceBytes,
+        pages,
+        annotations,
+        formFields,
+        ocrBlocksByPage,
+        flattenForms,
+        includeNotes,
+        stripMetadata,
+      });
+      const base = (fileName || 'document.pdf').replace(/\.pdf$/i, '');
+      const outFile = new File([new Uint8Array(bytes)], `${base}-edited.pdf`, { type: 'application/pdf' });
+      stageToolHandoff(targetToolId, outFile, 'Pro PDF Editor');
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? `Handoff failed: ${e.message}` : 'Failed to prepare PDF handoff.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  /* ─── IndexedDB Crash-Recovery Draft Load, Resume & Debounced Auto-Save ─── */
+  useEffect(() => {
+    if (hasDoc) return;
+    let alive = true;
+    void loadPdfDraft().then((draft) => {
+      if (alive) setPendingDraft(draft);
+    });
+    return () => { alive = false; };
+  }, [hasDoc]);
+
+  const resumePendingDraft = async () => {
+    if (!pendingDraft) return;
+    setResumingDraft(true);
+    setErrorMsg('');
+    try {
+      let bytes: Uint8Array | null = null;
+      if (pendingDraft.sourceBytes) {
+        bytes = new Uint8Array(pendingDraft.sourceBytes.slice(0));
+        const pdfjs = getPdfJs();
+        const doc = await pdfjs.getDocument({ data: bytes.slice(0) }).promise;
+        pdfDocRef.current = doc;
+        pageTextIndexRef.current.clear();
+        void generateThumbnails(doc, pendingDraft.pages);
+      } else {
+        pdfDocRef.current = null;
+        pageTextIndexRef.current.clear();
+      }
+      const restoredPages: EditorPage[] = pendingDraft.pages.map((p) => ({ ...p }));
+      setFileName(pendingDraft.fileName);
+      setSourceBytes(bytes);
+      setPages(restoredPages);
+      setAnnotations(pendingDraft.annotations || []);
+      setFormFields(pendingDraft.formFields || []);
+      setOcrBlocksByPage(pendingDraft.ocrBlocksByPage || {});
+      setActivePageIdx(Math.max(0, Math.min(restoredPages.length - 1, pendingDraft.activePageIdx || 0)));
+      setHistory([{ pages: restoredPages, annotations: pendingDraft.annotations || [] }]);
+      setHistIdx(0);
+      setSelectedId(null);
+      setInlineEditId(null);
+      setActiveTool('select');
+      setDraftSavedAt(pendingDraft.savedAt);
+      setHasDoc(true);
+      setStatusMsg(`Restored local draft "${pendingDraft.fileName}" (${pendingDraft.annotations.length} edit${pendingDraft.annotations.length === 1 ? '' : 's'})`);
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? `Could not restore draft: ${e.message}` : 'Could not restore draft.');
+    } finally {
+      setResumingDraft(false);
+    }
+  };
+
+  const discardPendingDraft = async () => {
+    await clearPdfDraft();
+    setPendingDraft(null);
+  };
+
+  useEffect(() => {
+    if (!hasDoc || pages.length === 0) return;
+    const timer = window.setTimeout(() => {
+      void savePdfDraft({
+        fileName,
+        sourceBytes,
+        pages,
+        annotations,
+        formFields,
+        ocrBlocksByPage,
+        activePageIdx,
+      }).then((res) => {
+        if (res.saved) setDraftSavedAt(Date.now());
+      });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [hasDoc, fileName, sourceBytes, pages, annotations, formFields, ocrBlocksByPage, activePageIdx]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: (fs) => void loadPdfFile(fs),
@@ -466,6 +598,124 @@ export const EditPdf: React.FC = () => {
     return () => { cancelled = true; };
   }, [hasDoc, activePage, scale, dispW, dispH]);
 
+  /* ─── Effective Text Blocks (Native PDF Text + Lazy OCR Fallback) ─── */
+  const effectiveDetectedText = useMemo(() => {
+    const ocrBlocks = activePage ? ocrBlocksByPage[activePage.uid] || [] : [];
+    if (detectedText.length > 0) return detectedText;
+    return ocrBlocks;
+  }, [detectedText, ocrBlocksByPage, activePage]);
+
+  /* ─── Lazy 1-Click OCR for Scanned PDFs (tesseract.js loaded on demand) ─── */
+  const runOcrScan = async () => {
+    if (!pdfDocRef.current || pages.length === 0) {
+      setErrorMsg('Open a PDF file first to run OCR scanning.');
+      return;
+    }
+    const targetPages = ocrScope === 'all' ? pages.filter((p) => p.sourceIndex !== null) : activePage && activePage.sourceIndex !== null ? [activePage] : [];
+    if (targetPages.length === 0) {
+      setErrorMsg('No source PDF pages available to OCR.');
+      return;
+    }
+
+    setOcrRunning(true);
+    setOcrProgress(0);
+    setOcrStatusText('Loading OCR engine...');
+    setErrorMsg('');
+
+    let worker: Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>> | null = null;
+    try {
+      const Tesseract = await import('tesseract.js');
+      worker = await Tesseract.createWorker(ocrLang, undefined, {
+        logger: (m) => {
+          if (m.status) {
+            setOcrStatusText(m.status);
+          }
+        },
+      });
+
+      const doc = pdfDocRef.current;
+      const ocrScale = 2;
+      const newMap: Record<string, DetectedTextBlock[]> = {};
+      let totalLines = 0;
+
+      for (let i = 0; i < targetPages.length; i++) {
+        const ep = targetPages[i];
+        if (ep.sourceIndex === null) continue;
+        setOcrStatusText(`Scanning page ${i + 1} of ${targetPages.length}...`);
+        setOcrProgress(Math.round((i / targetPages.length) * 100));
+
+        const pdfPage = await doc.getPage(ep.sourceIndex + 1);
+        const totalRot = (pdfPage.rotate + ep.extraRotation) % 360;
+        const vp = pdfPage.getViewport({ scale: ocrScale, rotation: totalRot });
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.floor(vp.width));
+        cv.height = Math.max(1, Math.floor(vp.height));
+        const ctx = cv.getContext('2d');
+        if (!ctx) continue;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        await pdfPage.render({ canvasContext: ctx, viewport: vp, canvas: cv }).promise;
+
+        const result = await worker.recognize(cv, undefined, { text: true, blocks: true });
+        const extracted: DetectedTextBlock[] = [];
+        let lineIdx = 0;
+
+        for (const blk of result.data.blocks || []) {
+          for (const para of blk.paragraphs || []) {
+            for (const line of para.lines || []) {
+              const txt = (line.text || '').replace(/\s+/g, ' ').trim();
+              if (!txt) continue;
+              const x = line.bbox.x0 / ocrScale;
+              const y = line.bbox.y0 / ocrScale;
+              const w = Math.max(16, (line.bbox.x1 - line.bbox.x0) / ocrScale);
+              const h = Math.max(8, (line.bbox.y1 - line.bbox.y0) / ocrScale);
+              const estFs = Math.max(7, Math.min(48, Math.round(h * 0.78 * 10) / 10));
+              extracted.push({
+                id: `ocr-${ep.uid}-${lineIdx++}`,
+                text: txt,
+                x,
+                y,
+                w,
+                h,
+                fontSize: estFs,
+                fontFamily: 'Helvetica',
+                bold: false,
+                italic: false,
+              });
+            }
+          }
+        }
+
+        newMap[ep.uid] = extracted;
+        totalLines += extracted.length;
+        const plainJoined = extracted.map((b) => b.text).join(' ') || (result.data.text || '').trim();
+        if (plainJoined) {
+          const prevTxt = pageTextIndexRef.current.get(ep.sourceIndex) || '';
+          pageTextIndexRef.current.set(ep.sourceIndex, `${prevTxt} ${plainJoined}`.trim());
+        }
+        setOcrProgress(Math.round(((i + 1) / targetPages.length) * 100));
+      }
+
+      setOcrBlocksByPage((prev) => ({ ...prev, ...newMap }));
+      setShowOcrModal(false);
+      setStatusMsg(
+        `OCR complete: recognized ${totalLines} text line${totalLines === 1 ? '' : 's'} across ${targetPages.length} page${targetPages.length === 1 ? '' : 's'} — searchable with Ctrl+F, editable in Edit PDF Text, and embedded invisibly on Save PDF!`
+      );
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? `OCR failed: ${e.message}` : 'OCR scan failed.');
+    } finally {
+      if (worker) {
+        try {
+          await worker.terminate();
+        } catch {
+          // ignore worker cleanup error
+        }
+      }
+      setOcrRunning(false);
+      setOcrStatusText('');
+    }
+  };
+
   /* ─── In-Document Text Search ─── */
   useEffect(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -477,11 +727,12 @@ export const EditPdf: React.FC = () => {
     const hits: SearchHit[] = [];
     pages.forEach((ep, idx) => {
       const pageTxt = ep.sourceIndex !== null ? pageTextIndexRef.current.get(ep.sourceIndex) || '' : '';
+      const ocrTxt = (ocrBlocksByPage[ep.uid] || []).map((b) => b.text).join(' ');
       const annTxt = annotations
         .filter((a) => a.pageUid === ep.uid && a.text)
         .map((a) => a.text)
         .join(' ');
-      const full = `${pageTxt} ${annTxt}`;
+      const full = `${pageTxt} ${ocrTxt} ${annTxt}`;
       const lower = full.toLowerCase();
       let count = 0;
       let pos = lower.indexOf(q);
@@ -498,7 +749,7 @@ export const EditPdf: React.FC = () => {
     });
     setSearchHits(hits);
     setSearchCursor(0);
-  }, [searchQuery, pages, annotations]);
+  }, [searchQuery, pages, annotations, ocrBlocksByPage]);
 
   const jumpSearch = (dir: 1 | -1) => {
     if (searchHits.length === 0) return;
@@ -574,7 +825,7 @@ export const EditPdf: React.FC = () => {
 
   /* ─── Stage Pointer Interactions (Create Annotations) ─── */
   const isDragCreateTool = (t: EditorTool) =>
-    ['whiteout', 'highlight', 'underline', 'strikeout', 'redact', 'shape', 'draw'].includes(t);
+    ['whiteout', 'highlight', 'underline', 'strikeout', 'redact', 'shape', 'draw', 'form-field'].includes(t);
 
   const onOverlayPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!activePage) return;
@@ -802,8 +1053,28 @@ export const EditPdf: React.FC = () => {
     setDraftPen(null);
 
     if (draftRect) {
-      const w = draftRect.w < 6 ? (activeTool === 'highlight' || activeTool === 'redact' || activeTool === 'whiteout' ? 120 : 90) : draftRect.w;
-      const h = draftRect.h < 6 ? (activeTool === 'underline' || activeTool === 'strikeout' ? 14 : activeTool === 'highlight' || activeTool === 'redact' ? 20 : 56) : draftRect.h;
+      const w =
+        draftRect.w < 6
+          ? activeTool === 'form-field'
+            ? formFieldKind === 'checkbox'
+              ? 18
+              : 170
+            : activeTool === 'highlight' || activeTool === 'redact' || activeTool === 'whiteout'
+            ? 120
+            : 90
+          : draftRect.w;
+      const h =
+        draftRect.h < 6
+          ? activeTool === 'form-field'
+            ? formFieldKind === 'checkbox'
+              ? 18
+              : 24
+            : activeTool === 'underline' || activeTool === 'strikeout'
+            ? 14
+            : activeTool === 'highlight' || activeTool === 'redact'
+            ? 20
+            : 56
+          : draftRect.h;
 
       let item: EditAnnotation | null = null;
       if (activeTool === 'whiteout') {
@@ -816,6 +1087,27 @@ export const EditPdf: React.FC = () => {
         item = { id: makeUid('red'), type: 'redact', pageUid: activePage.uid, x: draftRect.x, y: draftRect.y, w, h, fillColor: '#000000', text: redactLabel || undefined, opacity: 1 };
       } else if (activeTool === 'shape') {
         item = { id: makeUid('shp'), type: 'shape', pageUid: activePage.uid, x: draftRect.x, y: draftRect.y, w, h, shapeKind, color: inkColor, fillColor, strokeWidth, opacity };
+      } else if (activeTool === 'form-field') {
+        const count = annotations.filter((a) => a.type === 'form-field').length + 1;
+        item = {
+          id: makeUid('fld'),
+          type: 'form-field',
+          pageUid: activePage.uid,
+          x: draftRect.x,
+          y: draftRect.y,
+          w,
+          h,
+          fieldKind: formFieldKind,
+          fieldName: `${formFieldKind}_${count}`,
+          fieldDefault: '',
+          fieldOptions: formFieldKind === 'dropdown' ? ['Option 1', 'Option 2', 'Option 3'] : undefined,
+          fieldChecked: false,
+          fieldMultiline: false,
+          borderColor: '#475569',
+          fillColor: '#f8fafc',
+          color: '#0f172a',
+          opacity: 1,
+        };
       }
       if (item) {
         commitAnnotations((prev) => [...prev, item!]);
@@ -1091,7 +1383,7 @@ export const EditPdf: React.FC = () => {
       const keyMap: Record<string, EditorTool> = {
         v: 'select', e: 'edit-text', t: 'text', w: 'whiteout', p: 'draw',
         h: 'highlight', u: 'underline', s: 'strikeout', r: 'redact', o: 'shape',
-        m: 'stamp', k: 'form-mark', g: 'signature', i: 'image', n: 'note',
+        m: 'stamp', k: 'form-mark', f: 'form-field', g: 'signature', i: 'image', n: 'note',
       };
       const mapped = keyMap[e.key.toLowerCase()];
       if (mapped) {
@@ -1114,6 +1406,7 @@ export const EditPdf: React.FC = () => {
         pages,
         annotations,
         formFields,
+        ocrBlocksByPage,
         flattenForms,
         includeNotes,
         stripMetadata,
@@ -1179,6 +1472,41 @@ export const EditPdf: React.FC = () => {
 
         {errorMsg && <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">{errorMsg}</div>}
 
+        {pendingDraft && (
+          <div className="rounded-2xl border border-violet-200 dark:border-violet-800 bg-gradient-to-r from-violet-50 via-white to-indigo-50 dark:from-violet-950/50 dark:via-slate-900 dark:to-indigo-950/40 p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
+                <RotateCcw size={18} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-extrabold text-violet-800 dark:text-violet-200 uppercase tracking-wide">Resume Unsaved Session</span>
+                  <span className="text-[11px] font-semibold text-slate-400">Saved {formatRelativeDraftTime(pendingDraft.savedAt)}</span>
+                </div>
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  {pendingDraft.fileName} · {pendingDraft.pages.length} page{pendingDraft.pages.length === 1 ? '' : 's'} · {pendingDraft.annotations.length} edit{pendingDraft.annotations.length === 1 ? '' : 's'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => void resumePendingDraft()}
+                disabled={resumingDraft}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold shadow-sm disabled:opacity-50"
+              >
+                {resumingDraft ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
+                Resume Editing
+              </button>
+              <button
+                onClick={() => void discardPendingDraft()}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold text-slate-600 dark:text-slate-300"
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        )}
+
         <div
           {...getRootProps()}
           className={`relative group border-2 border-dashed rounded-3xl p-12 sm:p-16 text-center cursor-pointer transition-all duration-200 ${
@@ -1194,7 +1522,7 @@ export const EditPdf: React.FC = () => {
           <p className="text-base font-extrabold text-slate-900 dark:text-slate-100 mb-1">Drop any PDF file here to open in Pro Editor</p>
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">or click to browse · Supports up to 100 MB · Encrypted/form PDFs supported</p>
           <div className="flex flex-wrap items-center justify-center gap-1.5">
-            {['Edit Existing Text', 'Transparent Signatures', 'Vector Pen & Arrows', 'Whiteout & Redact', 'Fill AcroForms', 'Page Organizer', 'Ctrl+F Search'].map((tag) => (
+            {['Edit Existing Text', 'OCR Scanned PDF', 'Form Field Builder', 'Transparent Signatures', 'Vector Pen & Arrows', 'Whiteout & Redact', 'Fill AcroForms', 'Page Organizer'].map((tag) => (
               <span key={tag} className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold">
                 {tag}
               </span>
@@ -1212,7 +1540,7 @@ export const EditPdf: React.FC = () => {
 
   /* ─── Full 3-Pane Adobe-Style Studio Workspace ─── */
   return (
-    <div className="flex flex-col h-[calc(100vh-72px)] bg-slate-100 dark:bg-slate-950 overflow-hidden select-none">
+    <div className="flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-104px)] bg-slate-100 dark:bg-slate-950 overflow-hidden select-none">
       {/* Top Command Ribbon */}
       <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 z-20">
         <button
@@ -1224,16 +1552,31 @@ export const EditPdf: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setShowLeftPanel((v) => !v)}
+          onClick={() => {
+            if (window.innerWidth < 768) {
+              setMobileDrawer((d) => (d === 'left' ? 'none' : 'left'));
+            } else {
+              setShowLeftPanel((v) => !v);
+            }
+          }}
           className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
           title="Toggle Pages / Forms / Layers sidebar"
         >
           {showLeftPanel ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
         </button>
 
-        <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate max-w-[160px] hidden sm:inline">
+        <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate max-w-[140px] hidden sm:inline">
           {fileName}
         </span>
+
+        {draftSavedAt && (
+          <span
+            className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold"
+            title="Auto-saved locally in browser IndexedDB for crash recovery"
+          >
+            <HardDrive size={10} /> Saved locally
+          </span>
+        )}
 
         <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1" />
 
@@ -1264,6 +1607,20 @@ export const EditPdf: React.FC = () => {
           title="Add Document Watermark"
         >
           <Sparkles size={14} className="text-amber-500" /> <span className="hidden md:inline">Watermark</span>
+        </button>
+
+        <button
+          onClick={() => setShowOcrModal(true)}
+          disabled={ocrRunning || !pdfDocRef.current}
+          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-40 ${
+            ocrRunning
+              ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+              : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+          }`}
+          title="OCR Scanned PDF — recognize text & embed invisible searchable layer"
+        >
+          {ocrRunning ? <Loader2 size={14} className="animate-spin text-emerald-600" /> : <ScanText size={14} className="text-emerald-600" />}
+          <span className="hidden md:inline">{ocrRunning ? `OCR ${ocrProgress}%` : 'OCR Scan'}</span>
         </button>
 
         <div className="flex-1" />
@@ -1363,10 +1720,33 @@ export const EditPdf: React.FC = () => {
       )}
 
       {/* Main 3-Pane Body */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* LEFT SIDEBAR: Pages / Forms / Layers */}
-        {showLeftPanel && (
-          <div className="w-56 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden hidden md:flex">
+      <div className="flex flex-1 overflow-hidden relative">
+        {/* Mobile/Tablet Bottom-Sheet Backdrop */}
+        {mobileDrawer !== 'none' && (
+          <div
+            onClick={() => setMobileDrawer('none')}
+            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] lg:hidden"
+          />
+        )}
+
+        {/* LEFT SIDEBAR: Pages / Forms / Layers (Desktop sidebar + Mobile slide-up drawer) */}
+        {(showLeftPanel || mobileDrawer === 'left') && (
+          <div
+            className={
+              mobileDrawer === 'left'
+                ? 'fixed inset-x-0 bottom-0 z-50 h-[74vh] rounded-t-3xl shadow-2xl border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex flex-col overflow-hidden md:static md:z-auto md:h-auto md:w-56 md:shrink-0 md:rounded-none md:shadow-none md:border-t-0 md:border-r'
+                : 'w-56 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex-col overflow-hidden hidden md:flex'
+            }
+          >
+            <div className="md:hidden flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-1 rounded-full bg-slate-300 dark:bg-slate-600" />
+                <span className="text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">Pages · Forms · Edits</span>
+              </div>
+              <button onClick={() => setMobileDrawer('none')} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500">
+                <X size={15} />
+              </button>
+            </div>
             <div className="grid grid-cols-3 p-1.5 gap-1 border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold">
               <button onClick={() => setLeftTab('pages')} className={`py-1.5 rounded-lg flex items-center justify-center gap-1 ${leftTab === 'pages' ? 'bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300' : 'text-slate-500'}`}>
                 <FileText size={12} /> Pages
@@ -1504,8 +1884,16 @@ export const EditPdf: React.FC = () => {
                       }`}
                     >
                       <span className="font-bold truncate capitalize">
-                        {ann.type === 'text-replace' ? 'Edited Text' : ann.type}
-                        {ann.text ? `: ${ann.text.slice(0, 14)}` : ''}
+                        {ann.type === 'text-replace'
+                          ? 'Edited Text'
+                          : ann.type === 'form-field'
+                          ? `Form ${ann.fieldKind || 'text'}`
+                          : ann.type}
+                        {ann.type === 'form-field' && ann.fieldName
+                          ? `: ${ann.fieldName.slice(0, 14)}`
+                          : ann.text
+                          ? `: ${ann.text.slice(0, 14)}`
+                          : ''}
                       </span>
                       <div className="flex items-center gap-0.5 shrink-0">
                         <button
@@ -1541,9 +1929,23 @@ export const EditPdf: React.FC = () => {
         {/* CENTER STAGE: High-DPI PDF Canvas + Interactive Vector/WYSIWYG Overlay */}
         <div ref={stageScrollRef} className="flex-1 overflow-auto p-6 flex flex-col items-center relative">
           {activeTool === 'edit-text' && (
-            <div className="mb-3 px-3.5 py-1.5 rounded-full bg-violet-600 text-white text-xs font-bold shadow-md flex items-center gap-2 sticky top-0 z-30">
+            <div className="mb-3 px-3.5 py-1.5 rounded-full bg-violet-600 text-white text-xs font-bold shadow-md flex flex-wrap items-center gap-2 sticky top-0 z-30">
               <FileEdit size={13} />
-              Click any highlighted text block directly on the PDF to rewrite it seamlessly ({detectedText.length} blocks detected)
+              {effectiveDetectedText.length > 0 ? (
+                <span>
+                  Click any highlighted text block directly on the PDF to rewrite it seamlessly ({effectiveDetectedText.length} blocks detected)
+                </span>
+              ) : (
+                <>
+                  <span>Scanned image page detected (0 text blocks).</span>
+                  <button
+                    onClick={() => setShowOcrModal(true)}
+                    className="px-2.5 py-0.5 rounded-full bg-white text-violet-700 hover:bg-violet-50 font-extrabold text-[11px]"
+                  >
+                    Run 1-Click OCR
+                  </button>
+                </>
+              )}
             </div>
           )}
 
@@ -1565,7 +1967,7 @@ export const EditPdf: React.FC = () => {
             >
               {/* Search Match Highlights on Canvas */}
               {searchQuery.trim() &&
-                detectedText
+                effectiveDetectedText
                   .filter((b) => b.text.toLowerCase().includes(searchQuery.trim().toLowerCase()))
                   .map((b) => (
                     <div
@@ -1582,7 +1984,7 @@ export const EditPdf: React.FC = () => {
 
               {/* Click-to-Edit Existing PDF Text Targets */}
               {activeTool === 'edit-text' &&
-                detectedText.map((b) => (
+                effectiveDetectedText.map((b) => (
                   <button
                     key={b.id}
                     type="button"
@@ -1908,6 +2310,35 @@ export const EditPdf: React.FC = () => {
                       </svg>
                     )}
 
+                    {ann.type === 'form-field' && (
+                      <div
+                        className="w-full h-full flex items-center justify-between px-1.5 rounded-xs select-none pointer-events-none"
+                        style={{
+                          backgroundColor: ann.fillColor && ann.fillColor !== 'transparent' ? ann.fillColor : 'rgba(224,242,254,0.75)',
+                          border: `1.5px solid ${ann.borderColor || '#0284c7'}`,
+                          color: ann.color || '#0f172a',
+                          fontSize: Math.max(8, Math.min(13, ann.h * 0.55)) * scale,
+                        }}
+                      >
+                        {ann.fieldKind === 'checkbox' ? (
+                          <div className="w-full h-full flex items-center justify-center font-black text-sky-700">
+                            {ann.fieldChecked ? '✓' : ''}
+                          </div>
+                        ) : ann.fieldKind === 'dropdown' ? (
+                          <>
+                            <span className="truncate opacity-80 font-medium">
+                              {ann.fieldDefault || ann.fieldOptions?.[0] || ann.fieldName || 'Select...'}
+                            </span>
+                            <span className="text-sky-700 font-bold ml-1">▾</span>
+                          </>
+                        ) : (
+                          <span className="truncate opacity-75 font-mono">
+                            {ann.fieldDefault || `[${ann.fieldName || 'text_field'}]`}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     {(ann.type === 'image' || ann.type === 'signature') && ann.imgData && (
                       <img src={ann.imgData} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
                     )}
@@ -1996,34 +2427,74 @@ export const EditPdf: React.FC = () => {
             )}
           </div>
 
-          {/* Bottom Floating Page Bar */}
-          <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-md text-xs font-bold">
-            <button onClick={() => setActivePageIdx((i) => Math.max(0, i - 1))} disabled={activePageIdx === 0} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30">
-              <ChevronLeft size={16} />
+          {/* Bottom Floating Page Bar + Mobile Drawer Triggers */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-md text-xs font-bold">
+              <button onClick={() => setActivePageIdx((i) => Math.max(0, i - 1))} disabled={activePageIdx === 0} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30">
+                <ChevronLeft size={16} />
+              </button>
+              <span className="font-mono text-slate-700 dark:text-slate-200 px-1">
+                Page {activePageIdx + 1} / {pages.length}
+              </span>
+              <button onClick={() => setActivePageIdx((i) => Math.min(pages.length - 1, i + 1))} disabled={activePageIdx >= pages.length - 1} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30">
+                <ChevronRight size={16} />
+              </button>
+              <span className="text-[10px] font-mono text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-2 hidden sm:inline">
+                {Math.round(dispW)}×{Math.round(dispH)}pt
+              </span>
+            </div>
+
+            <button
+              onClick={() => setMobileDrawer((d) => (d === 'left' ? 'none' : 'left'))}
+              className={`md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-full border shadow-md text-xs font-bold ${
+                mobileDrawer === 'left'
+                  ? 'bg-violet-600 border-violet-600 text-white'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <Layers size={14} /> Pages &amp; Edits
             </button>
-            <span className="font-mono text-slate-700 dark:text-slate-200 px-1">
-              Page {activePageIdx + 1} / {pages.length}
-            </span>
-            <button onClick={() => setActivePageIdx((i) => Math.min(pages.length - 1, i + 1))} disabled={activePageIdx >= pages.length - 1} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30">
-              <ChevronRight size={16} />
+
+            <button
+              onClick={() => setMobileDrawer((d) => (d === 'inspector' ? 'none' : 'inspector'))}
+              className={`lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-full border shadow-md text-xs font-bold ${
+                mobileDrawer === 'inspector'
+                  ? 'bg-violet-600 border-violet-600 text-white'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <SlidersHorizontal size={14} /> Style &amp; Options
+              {selectedItem && <span className="w-2 h-2 rounded-full bg-violet-500" />}
             </button>
-            <span className="text-[10px] font-mono text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-2">
-              {Math.round(dispW)}×{Math.round(dispH)}pt
-            </span>
           </div>
         </div>
 
-        {/* RIGHT INSPECTOR: Contextual Tool & Selection Properties */}
-        <div className="w-64 shrink-0 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 overflow-y-auto p-4 space-y-4 custom-scrollbar hidden lg:block">
+        {/* RIGHT INSPECTOR: Contextual Tool & Selection Properties (Desktop sidebar + Mobile/Tablet bottom sheet) */}
+        <div
+          className={
+            mobileDrawer === 'inspector'
+              ? 'fixed inset-x-0 bottom-0 z-50 max-h-[76vh] rounded-t-3xl shadow-2xl border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-y-auto p-4 space-y-4 custom-scrollbar lg:static lg:z-auto lg:max-h-none lg:w-64 lg:shrink-0 lg:rounded-none lg:shadow-none lg:border-t-0 lg:border-l'
+              : 'w-64 shrink-0 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 overflow-y-auto p-4 space-y-4 custom-scrollbar hidden lg:block'
+          }
+        >
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
             <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wide">
               {selectedItem ? `Edit ${selectedItem.type === 'text-replace' ? 'PDF Text' : selectedItem.type}` : `${TOOL_BUTTONS.find((t) => t.id === activeTool)?.label || 'Inspector'}`}
             </span>
-            {selectedItem && (
-              <button onClick={deleteSelected} className="text-rose-500 hover:text-rose-700" title="Delete selected">
-                <Trash2 size={14} />
+            <div className="flex items-center gap-1.5">
+              {selectedItem && (
+                <button onClick={deleteSelected} className="text-rose-500 hover:text-rose-700 p-1" title="Delete selected">
+                  <Trash2 size={14} />
+                </button>
+              )}
+              <button
+                onClick={() => setMobileDrawer('none')}
+                className="lg:hidden p-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500"
+                title="Close Inspector"
+              >
+                <X size={14} />
               </button>
-            )}
+            </div>
           </div>
 
           {/* Text / Replaced-Text Properties */}
@@ -2226,6 +2697,128 @@ export const EditPdf: React.FC = () => {
             </div>
           )}
 
+          {/* Fillable AcroForm Field Builder */}
+          {(activeTool === 'form-field' || selectedItem?.type === 'form-field') && (
+            <div className="space-y-3">
+              <div>
+                <span className="text-[11px] font-bold text-slate-500 block mb-1">Interactive PDF Field Type</span>
+                <div className="grid grid-cols-3 gap-1">
+                  {([
+                    { id: 'text', l: 'Text Box' },
+                    { id: 'checkbox', l: 'Checkbox' },
+                    { id: 'dropdown', l: 'Dropdown' },
+                  ] as const).map((fk) => {
+                    const cur = selectedItem?.type === 'form-field' ? selectedItem.fieldKind || 'text' : formFieldKind;
+                    return (
+                      <button
+                        key={fk.id}
+                        onClick={() => {
+                          setFormFieldKind(fk.id);
+                          if (selectedItem?.type === 'form-field') {
+                            updateSelected({
+                              fieldKind: fk.id,
+                              fieldOptions: fk.id === 'dropdown' ? selectedItem.fieldOptions || ['Option 1', 'Option 2', 'Option 3'] : selectedItem.fieldOptions,
+                            });
+                          }
+                        }}
+                        className={`py-1.5 px-1.5 rounded-lg border text-[10px] font-bold ${
+                          cur === fk.id
+                            ? 'bg-sky-600 border-sky-600 text-white'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {fk.l}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {selectedItem?.type === 'form-field' ? (
+                <>
+                  <label className="text-[11px] font-bold text-slate-500 block">
+                    Field Name (AcroForm ID)
+                    <input
+                      type="text"
+                      value={selectedItem.fieldName || ''}
+                      onChange={(e) => updateSelected({ fieldName: e.target.value })}
+                      placeholder="e.g. full_name"
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono"
+                    />
+                  </label>
+
+                  {selectedItem.fieldKind === 'checkbox' ? (
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedItem.fieldChecked)}
+                        onChange={(e) => updateSelected({ fieldChecked: e.target.checked })}
+                        className="accent-sky-600"
+                      />
+                      Checked by default
+                    </label>
+                  ) : selectedItem.fieldKind === 'dropdown' ? (
+                    <>
+                      <label className="text-[11px] font-bold text-slate-500 block">
+                        Dropdown Options (comma-separated)
+                        <textarea
+                          rows={2}
+                          value={(selectedItem.fieldOptions || []).join(', ')}
+                          onChange={(e) =>
+                            updateSelected({
+                              fieldOptions: e.target.value
+                                .split(',')
+                                .map((s) => s.trim())
+                                .filter(Boolean),
+                            })
+                          }
+                          placeholder="Option 1, Option 2, Option 3"
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs"
+                        />
+                      </label>
+                      <label className="text-[11px] font-bold text-slate-500 block">
+                        Default Selected Value
+                        <input
+                          type="text"
+                          value={selectedItem.fieldDefault || ''}
+                          onChange={(e) => updateSelected({ fieldDefault: e.target.value })}
+                          placeholder="Optional default choice"
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs"
+                        />
+                      </label>
+                    </>
+                  ) : (
+                    <>
+                      <label className="text-[11px] font-bold text-slate-500 block">
+                        Default Text Value
+                        <input
+                          type="text"
+                          value={selectedItem.fieldDefault || ''}
+                          onChange={(e) => updateSelected({ fieldDefault: e.target.value })}
+                          placeholder="Leave blank for empty input"
+                          className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs"
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selectedItem.fieldMultiline)}
+                          onChange={(e) => updateSelected({ fieldMultiline: e.target.checked })}
+                          className="accent-sky-600"
+                        />
+                        Allow multiline text input
+                      </label>
+                    </>
+                  )}
+                </>
+              ) : (
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Click or drag on the PDF page to place a real fillable <strong>{formFieldKind}</strong> AcroForm field that recipients can fill in Adobe Acrobat or Chrome.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Highlight Colors */}
           {(activeTool === 'highlight' || selectedItem?.type === 'highlight') && (
             <div className="space-y-2">
@@ -2381,6 +2974,20 @@ export const EditPdf: React.FC = () => {
               Strip PDF author metadata
             </label>
           </div>
+
+          {/* Direct In-Memory Handoff to Next PDF Studio */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 uppercase block">Continue To...</span>
+            <ContinueToBar
+              compact
+              label="Next"
+              targets={[
+                { id: 'compress-pdf', label: 'Compress PDF', busy: exporting, onClick: () => void handoffEditedPdf('compress-pdf') },
+                { id: 'pdf-protect', label: 'Lock / Protect', busy: exporting, onClick: () => void handoffEditedPdf('pdf-protect') },
+                { id: 'pdf-to-image', label: 'PDF to Images', busy: exporting, onClick: () => void handoffEditedPdf('pdf-to-image') },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -2432,6 +3039,94 @@ export const EditPdf: React.FC = () => {
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setShowWatermarkModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
               <button onClick={applyWatermark} className="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold shadow-md">Apply Watermark</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lazy 1-Click OCR Scanned PDF Modal */}
+      {showOcrModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ScanText size={18} className="text-emerald-600" />
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">OCR Scanned PDF (100% Local)</h3>
+              </div>
+              {!ocrRunning && (
+                <button onClick={() => setShowOcrModal(false)} className="text-slate-400 hover:text-slate-700"><X size={16} /></button>
+              )}
+            </div>
+
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Recognize text inside scanned image PDFs locally using Tesseract WASM. Recognized lines become searchable with <strong>Ctrl+F</strong>, clickable in <strong>Edit PDF Text</strong>, and embedded as an invisible searchable text layer when you click <strong>Save PDF</strong>.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+              <button
+                disabled={ocrRunning}
+                onClick={() => setOcrScope('current')}
+                className={`py-1.5 rounded-lg ${ocrScope === 'current' ? 'bg-white dark:bg-slate-900 text-emerald-700 shadow-xs' : 'text-slate-500'}`}
+              >
+                Current Page ({activePageIdx + 1})
+              </button>
+              <button
+                disabled={ocrRunning}
+                onClick={() => setOcrScope('all')}
+                className={`py-1.5 rounded-lg ${ocrScope === 'all' ? 'bg-white dark:bg-slate-900 text-emerald-700 shadow-xs' : 'text-slate-500'}`}
+              >
+                All Pages ({pages.filter((p) => p.sourceIndex !== null).length})
+              </button>
+            </div>
+
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 block">
+              Document Language
+              <select
+                disabled={ocrRunning}
+                value={ocrLang}
+                onChange={(e) => setOcrLang(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-semibold"
+              >
+                <option value="eng">English (eng)</option>
+                <option value="spa">Spanish (spa)</option>
+                <option value="fra">French (fra)</option>
+                <option value="deu">German (deu)</option>
+                <option value="hin">Hindi (hin)</option>
+                <option value="tam">Tamil (tam)</option>
+              </select>
+            </label>
+
+            {ocrRunning && (
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="truncate">{ocrStatusText || 'Running OCR...'}</span>
+                  <span className="font-mono">{ocrProgress}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${Math.max(6, ocrProgress)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                disabled={ocrRunning}
+                onClick={() => setShowOcrModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={ocrRunning}
+                onClick={() => void runOcrScan()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md disabled:opacity-50"
+              >
+                {ocrRunning ? <Loader2 size={14} className="animate-spin" /> : <ScanText size={14} />}
+                {ocrRunning ? 'Scanning...' : 'Run OCR Scan'}
+              </button>
             </div>
           </div>
         </div>

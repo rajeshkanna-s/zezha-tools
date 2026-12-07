@@ -4,8 +4,10 @@ import {
   Repeat, Volume2, VolumeX, RotateCcw, Scissors, Crop, X, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
+import { ContinueToBar } from '../shared/ContinueToBar';
 import { canvasToBlob, downloadBlob, formatBytes, loadImageElement } from '../shared/download';
 import { encodeGifInWorker, zipFilesInWorker } from '@/workers/workerHelpers';
+import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
 
 export type VideoMediaPreset =
   | 'video-inspector' | 'video-frames' | 'video-thumbnails' | 'video-to-gif' | 'gif-frames'
@@ -93,6 +95,7 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
   const isRecorder = ['screen-recorder', 'webcam-recorder', 'voice-recorder', 'webcam-photo'].includes(preset);
 
   const [file, setFile] = useState<File | null>(null);
+  const exportedVideoFileRef = useRef<File | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [videoUrl, setVideoUrl] = useState('');
   const [meta, setMeta] = useState<{ w: number; h: number; dur: number } | null>(null);
@@ -223,11 +226,20 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
     if (!f) return;
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     const nextUrl = URL.createObjectURL(f);
+    exportedVideoFileRef.current = null;
     setImageFiles([]);
     setFile(f);
     setVideoUrl(nextUrl);
     setMeta(null);
   };
+
+  useEffect(() => {
+    const handoff = consumeToolHandoff(preset);
+    if (handoff?.file) {
+      onFile([handoff.file]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset]);
 
   // Sync video playback cleanly with [startSec, endSec] selection and speed
   useEffect(() => {
@@ -629,13 +641,15 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
             if (target.buffer && target.buffer.byteLength > 0) {
               const mime = exportFormat === 'mp4' ? 'video/mp4' : 'video/webm';
               const blob = new Blob([target.buffer], { type: mime });
+              const outFileName = `${file.name.replace(/\.[^.]+$/, '')}-${preset}.${exportFormat}`;
+              exportedVideoFileRef.current = new File([blob], outFileName, { type: mime });
               setProgressPct(100);
               if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
               setExportedVideoUrl(URL.createObjectURL(blob));
               setExportedVideoSize(blob.size);
               setExportedExt(exportFormat);
               setExportEngineLabel(`Fast WebCodecs ${exportFormat.toUpperCase()}`);
-              downloadBlob(blob, `${file.name.replace(/\.[^.]+$/, '')}-${preset}.${exportFormat}`);
+              downloadBlob(blob, outFileName);
               input.dispose();
               return;
             }
@@ -734,13 +748,15 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
       requestAnimationFrame(drawLoop);
 
       const blob = await done;
+      const outFileName = `${file.name.replace(/\.[^.]+$/, '')}-${preset}.${outExt}`;
+      exportedVideoFileRef.current = new File([blob], outFileName, { type: outMime });
       setProgressPct(100);
       if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
       setExportedVideoUrl(URL.createObjectURL(blob));
       setExportedVideoSize(blob.size);
       setExportedExt(outExt);
       setExportEngineLabel(`Live Recorder ${outExt.toUpperCase()}`);
-      downloadBlob(blob, `${file.name.replace(/\.[^.]+$/, '')}-${preset}.${outExt}`);
+      downloadBlob(blob, outFileName);
     } catch (e) {
       setErrMsg(e instanceof Error ? e.message : 'Video export failed in this browser.');
     } finally {
@@ -1513,6 +1529,34 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
                 ))}
               </div>
             </div>
+          )}
+
+          {file && (
+            <ContinueToBar
+              label={exportedVideoFileRef.current ? 'Continue with exported video' : 'Continue with this video'}
+              targets={[
+                {
+                  id: 'video-to-gif',
+                  label: 'Convert to GIF',
+                  onClick: () => stageToolHandoff('video-to-gif', exportedVideoFileRef.current || file, cfg.title),
+                },
+                {
+                  id: 'extract-audio',
+                  label: 'Extract Audio',
+                  onClick: () => stageToolHandoff('extract-audio', exportedVideoFileRef.current || file, cfg.title),
+                },
+                {
+                  id: 'video-compress',
+                  label: 'Compress Video',
+                  onClick: () => stageToolHandoff('video-compress', exportedVideoFileRef.current || file, cfg.title),
+                },
+                {
+                  id: 'video-trim',
+                  label: 'Video Trimmer',
+                  onClick: () => stageToolHandoff('video-trim', exportedVideoFileRef.current || file, cfg.title),
+                },
+              ].filter((t) => t.id !== preset)}
+            />
           )}
         </>
       )}

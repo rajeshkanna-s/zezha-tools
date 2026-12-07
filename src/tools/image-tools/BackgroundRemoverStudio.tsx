@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Eraser, Download, Loader2, Pipette, SplitSquareHorizontal, Eye, Scissors, Sparkles } from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
+import { ContinueToBar } from '../shared/ContinueToBar';
 import { canvasToBlob, downloadBlob, formatBytes, loadImageElement } from '../shared/download';
 import { runImageEffect } from '@/workers/workerHelpers';
+import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
 
 export type BgPreset = 'remove-background' | 'remove-white-background' | 'signature-extractor' | 'green-screen-remover';
 
@@ -407,6 +409,25 @@ export const BackgroundRemoverStudio: React.FC<{ preset?: BgPreset }> = ({ prese
     downloadBlob(blob, `${file.name.replace(/\.[^.]+$/, '')}-${replaceBg ? 'replaced' : 'transparent'}.png`);
   };
 
+  const handoffCutout = async (targetToolId: string) => {
+    if (!file) return;
+    const out = buildExportCanvas();
+    const blob = out ? await canvasToBlob(out, 'image/png') : file;
+    const nextFile =
+      blob instanceof File
+        ? blob
+        : new File([blob], `${file.name.replace(/\.[^.]+$/, '')}-cutout.png`, { type: 'image/png' });
+    stageToolHandoff(targetToolId, nextFile, cfg.title);
+  };
+
+  useEffect(() => {
+    const handoff = consumeToolHandoff(preset);
+    if (handoff?.file) {
+      void onFiles([handoff.file]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset]);
+
   const activeBackdrop = BACKDROPS.find((b) => b.id === backdrop) || BACKDROPS[0];
 
   return (
@@ -756,6 +777,16 @@ export const BackgroundRemoverStudio: React.FC<{ preset?: BgPreset }> = ({ prese
                 </div>
               )}
             </div>
+
+            <ContinueToBar
+              compact
+              label="Continue with cutout"
+              targets={[
+                { id: 'photo-editor', label: 'Photo Editor', onClick: () => void handoffCutout('photo-editor') },
+                { id: 'image-resize', label: 'Resize Image', onClick: () => void handoffCutout('image-resize') },
+                { id: 'circle-crop', label: 'Circle Crop', onClick: () => void handoffCutout('circle-crop') },
+              ]}
+            />
           </div>
         </div>
       )}

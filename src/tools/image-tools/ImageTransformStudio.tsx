@@ -3,6 +3,7 @@ import { Frame, Download, Loader2, Eye, RefreshCw, FlipHorizontal, FlipVertical 
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
 import { canvasToBlob, downloadBlob, formatBytes, loadImageElement } from '../shared/download';
 import { zipFilesInWorker } from '@/workers/workerHelpers';
+import { consumeToolHandoff } from '@/utils/toolHandoff';
 
 export type TransformPreset =
   | 'image-transform' | 'image-flip' | 'batch-rotate' | 'batch-crop'
@@ -49,6 +50,11 @@ export const ImageTransformStudio: React.FC<{ preset?: TransformPreset }> = ({ p
     setCircle(CFG[preset].defCircle);
     setBorder(CFG[preset].defBorder);
     setAspect(preset === 'batch-crop' || CFG[preset].defCircle ? '1:1' : 'none');
+    const handoff = consumeToolHandoff(preset);
+    if (handoff?.file) {
+      setFiles([handoff.file]);
+      setActiveIdx(0);
+    }
   }, [preset]);
 
   useEffect(() => {

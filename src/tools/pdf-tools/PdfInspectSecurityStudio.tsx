@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import { Shield, FileSearch, Download, Lock, Unlock, GitCompare, Loader2 } from 'lucide-react';
 import { diffLines } from 'diff';
 import { ToolShell, FileDropArea, CopyBtn } from '../shared/ToolShell';
 import { downloadBlob, formatBytes } from '../shared/download';
 import { getPdfJs } from '@/utils/pdfWorker';
+import { consumeToolHandoff } from '@/utils/toolHandoff';
 
 export type PdfInspectPreset =
   | 'pdf-inspector' | 'pdf-remove-metadata' | 'pdf-size-analyzer' | 'pdf-structure'
@@ -55,6 +56,14 @@ export const PdfInspectSecurityStudio: React.FC<{ preset?: PdfInspectPreset }> =
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const handoff = consumeToolHandoff(preset);
+    if (handoff?.file) {
+      void inspectFile([handoff.file]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset]);
 
   const inspectFile = async (incoming: File[]) => {
     setFiles(incoming);

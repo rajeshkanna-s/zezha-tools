@@ -10,7 +10,13 @@ import {
   PDFDropdown,
   PDFRadioGroup,
 } from 'pdf-lib';
-import type { DetectedFormField, EditAnnotation, EditorPage, FontFamilyKey } from './types';
+import type {
+  DetectedFormField,
+  DetectedTextBlock,
+  EditAnnotation,
+  EditorPage,
+  FontFamilyKey,
+} from './types';
 
 function hexToRgb01(hex: string) {
   const clean = (hex || '#000000').replace('#', '');
@@ -120,13 +126,23 @@ export interface ExportPdfOptions {
   pages: EditorPage[];
   annotations: EditAnnotation[];
   formFields: DetectedFormField[];
+  ocrBlocksByPage?: Record<string, DetectedTextBlock[]>;
   flattenForms: boolean;
   includeNotes: boolean;
   stripMetadata: boolean;
 }
 
 export async function exportEditedPdf(opts: ExportPdfOptions): Promise<Uint8Array> {
-  const { sourceBytes, pages, annotations, formFields, flattenForms, includeNotes, stripMetadata } = opts;
+  const {
+    sourceBytes,
+    pages,
+    annotations,
+    formFields,
+    ocrBlocksByPage,
+    flattenForms,
+    includeNotes,
+    stripMetadata,
+  } = opts;
 
   let srcDoc: PDFDocument | null = null;
   if (sourceBytes) {
@@ -167,7 +183,10 @@ export async function exportEditedPdf(opts: ExportPdfOptions): Promise<Uint8Arra
     if (ep.extraRotation !== 0) return true;
     if (srcDoc && ep.sourceIndex !== null) {
       const origRot = ((srcDoc.getPages()[ep.sourceIndex]?.getRotation().angle ?? 0) % 360 + 360) % 360;
-      if (origRot !== 0 && annotations.some((a) => !a.hidden && a.pageUid === ep.uid)) return true;
+      const hasWork =
+        annotations.some((a) => !a.hidden && a.pageUid === ep.uid) ||
+        Boolean(ocrBlocksByPage?.[ep.uid]?.length);
+      if (origRot !== 0 && hasWork) return true;
     }
     return idx < 0;
   });
@@ -195,7 +214,9 @@ export async function exportEditedPdf(opts: ExportPdfOptions): Promise<Uint8Arra
         const srcPage = srcDoc.getPages()[ep.sourceIndex];
         const origRot = ((srcPage.getRotation().angle % 360) + 360) % 360;
         const totalRot = (origRot + ep.extraRotation) % 360;
-        const hasAnns = annotations.some((a) => !a.hidden && a.pageUid === ep.uid);
+        const hasAnns =
+          annotations.some((a) => !a.hidden && a.pageUid === ep.uid) ||
+          Boolean(ocrBlocksByPage?.[ep.uid]?.length);
 
         if (totalRot !== 0 && hasAnns) {
           // Bake rotation into an upright page so all annotations align pixel-exactly
@@ -272,6 +293,61 @@ export async function exportEditedPdf(opts: ExportPdfOptions): Promise<Uint8Arra
     const embedded = isJpg ? await outDoc.embedJpg(bytes) : await outDoc.embedPng(bytes);
     imgCache.set(dataUrl, embedded);
     return embedded;
+  };
+
+  // Embed invisible searchable text layer for any OCR-scanned pages
+  if (ocrBlocksByPage) {
+    const ocrEntries = Object.entries(ocrBlocksByPage).filter(([, list]) => list && list.length > 0);
+    if (ocrEntries.length > 0) {
+      const ocrFont = await getFont('Helvetica', false, false);
+      for (const [pageUid, blocks] of ocrEntries) {
+        const page = pageMap.get(pageUid);
+        if (!page) continue;
+        const { width: pW, height: pH } = page.getSize();
+        const pageRot = ((page.getRotation().angle % 360) + 360) % 360;
+        const dispH = pageRot === 90 || pageRot === 270 ? pW : pH;
+        for (const blk of blocks) {
+          const clean = sanitizeWinAnsi(blk.text || '').trim();
+          if (!clean) continue;
+          const fs = Math.max(6, Math.min(72, blk.fontSize || 11));
+          const ly = dispH - blk.y - fs * 0.88;
+          if (ly >= 1 && ly <= dispH) {
+            page.drawText(clean, {
+              x: Math.max(0, blk.x),
+              y: ly,
+              size: fs,
+              font: ocrFont,
+              color: rgb(0, 0, 0),
+              opacity: 0,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // Track used AcroForm field names so newly built form fields are always uniquely named
+  const usedFieldNames = new Set<string>();
+  let createdFormFields = 0;
+  try {
+    outDoc.getForm().getFields().forEach((f) => usedFieldNames.add(f.getName()));
+  } catch {
+    // Document may not have an AcroForm yet
+  }
+  const allocateFieldName = (raw?: string, kind = 'field'): string => {
+    const base = (raw || `${kind}_field`)
+      .trim()
+      .replace(/[^a-zA-Z0-9_.-]+/g, '_')
+      .replace(/^_+|_+$/g, '') || `${kind}_field`;
+    if (!usedFieldNames.has(base)) {
+      usedFieldNames.add(base);
+      return base;
+    }
+    let idx = 2;
+    while (usedFieldNames.has(`${base}_${idx}`)) idx++;
+    const unique = `${base}_${idx}`;
+    usedFieldNames.add(unique);
+    return unique;
   };
 
   for (const ann of annotations) {
@@ -637,6 +713,81 @@ export async function exportEditedPdf(opts: ExportPdfOptions): Promise<Uint8Arra
           rotate: degrees(ang),
         });
       }
+    } else if (ann.type === 'form-field') {
+      const form = outDoc.getForm();
+      const kind = ann.fieldKind || 'text';
+      const fieldName = allocateFieldName(ann.fieldName, kind);
+      const borderCol = hexToRgb01(ann.borderColor || '#475569');
+      const bgCol = hexToRgb01(
+        ann.fillColor && ann.fillColor !== 'transparent' ? ann.fillColor : '#f8fafc'
+      );
+      const textCol = hexToRgb01(ann.color || '#0f172a');
+
+      if (kind === 'checkbox') {
+        const cb = form.createCheckBox(fieldName);
+        cb.addToPage(page, {
+          x: pdfX,
+          y: pdfY,
+          width: Math.max(12, ann.w),
+          height: Math.max(12, ann.h),
+          borderColor: borderCol,
+          backgroundColor: bgCol,
+          textColor: textCol,
+          borderWidth: 1,
+        });
+        if (ann.fieldChecked) cb.check();
+        createdFormFields++;
+      } else if (kind === 'dropdown') {
+        const dd = form.createDropdown(fieldName);
+        const rawOpts = (ann.fieldOptions || []).map((o) => sanitizeWinAnsi(o.trim())).filter(Boolean);
+        const optsList = rawOpts.length > 0 ? rawOpts : ['Option 1', 'Option 2', 'Option 3'];
+        dd.addOptions(optsList);
+        const defVal = sanitizeWinAnsi((ann.fieldDefault || '').trim());
+        if (defVal && optsList.includes(defVal)) {
+          dd.select(defVal);
+        }
+        dd.addToPage(page, {
+          x: pdfX,
+          y: pdfY,
+          width: Math.max(48, ann.w),
+          height: Math.max(18, ann.h),
+          borderColor: borderCol,
+          backgroundColor: bgCol,
+          textColor: textCol,
+          borderWidth: 1,
+        });
+        createdFormFields++;
+      } else {
+        const tf = form.createTextField(fieldName);
+        if (ann.fieldMultiline) tf.enableMultiline();
+        if (ann.fieldDefault) {
+          tf.setText(sanitizeWinAnsi(ann.fieldDefault));
+        }
+        tf.addToPage(page, {
+          x: pdfX,
+          y: pdfY,
+          width: Math.max(44, ann.w),
+          height: Math.max(18, ann.h),
+          borderColor: borderCol,
+          backgroundColor: bgCol,
+          textColor: textCol,
+          borderWidth: 1,
+        });
+        createdFormFields++;
+      }
+    }
+  }
+
+  if (createdFormFields > 0) {
+    try {
+      const helv = await getFont('Helvetica', false, false);
+      const outForm = outDoc.getForm();
+      outForm.updateFieldAppearances(helv);
+      if (flattenForms) {
+        outForm.flatten();
+      }
+    } catch {
+      // Non-fatal appearance update fallback
     }
   }
 

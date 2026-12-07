@@ -1,8 +1,10 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Upload, Loader2, FileDown, FileText, X, Zap, Info, Shield } from 'lucide-react';
+import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
+import { ContinueToBar } from './shared/ContinueToBar';
 
 // Set the worker source for pdf.js
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
@@ -98,6 +100,13 @@ export const CompressPdf: React.FC = () => {
       setProgress(0);
     }
   }, []);
+
+  useEffect(() => {
+    const handoff = consumeToolHandoff('compress-pdf');
+    if (handoff?.file) {
+      onDrop([handoff.file]);
+    }
+  }, [onDrop]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -276,6 +285,36 @@ export const CompressPdf: React.FC = () => {
                 className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl hover:from-emerald-600 hover:to-teal-700 transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-200">
                 <FileDown size={18} /> Download Compressed PDF ({formatSize(result.compressedSize)})
               </button>
+              <ContinueToBar
+                className="mt-3"
+                label="Continue with compressed PDF"
+                targets={[
+                  {
+                    id: 'edit-pdf',
+                    label: 'Edit PDF',
+                    onClick: () => {
+                      const outFile = new File([result.blob], `${(file?.name || 'document.pdf').replace(/\.pdf$/i, '')}-compressed.pdf`, { type: 'application/pdf' });
+                      stageToolHandoff('edit-pdf', outFile, 'Compress PDF');
+                    },
+                  },
+                  {
+                    id: 'pdf-protect',
+                    label: 'Lock / Protect PDF',
+                    onClick: () => {
+                      const outFile = new File([result.blob], `${(file?.name || 'document.pdf').replace(/\.pdf$/i, '')}-compressed.pdf`, { type: 'application/pdf' });
+                      stageToolHandoff('pdf-protect', outFile, 'Compress PDF');
+                    },
+                  },
+                  {
+                    id: 'pdf-to-image',
+                    label: 'PDF to Images',
+                    onClick: () => {
+                      const outFile = new File([result.blob], `${(file?.name || 'document.pdf').replace(/\.pdf$/i, '')}-compressed.pdf`, { type: 'application/pdf' });
+                      stageToolHandoff('pdf-to-image', outFile, 'Compress PDF');
+                    },
+                  },
+                ]}
+              />
             </div>
           )}
 

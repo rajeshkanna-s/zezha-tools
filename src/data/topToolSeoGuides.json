@@ -1,0 +1,952 @@
+{
+  "edit-pdf": {
+    "heading": "How to Edit a PDF Online Free (100% Private)",
+    "howToSteps": [
+      {
+        "title": "Open Any PDF or Start Blank",
+        "detail": "Drop your PDF (up to 100 MB) into Pro PDF Editor or create a fresh A4/Letter PDF — all pages render locally in your browser."
+      },
+      {
+        "title": "Edit Text, Sign, OCR & Build Forms",
+        "detail": "Click existing text to rewrite it, run 1-click OCR on scanned pages, insert transparent-ink signatures, redact sensitive areas, or place fillable AcroForm fields."
+      },
+      {
+        "title": "Save or Hand Off Directly",
+        "detail": "Download your edited PDF with optional form flattening and metadata stripping, or continue directly to Compress PDF or Lock PDF without re-uploading."
+      }
+    ],
+    "privacyHighlight": "Every edit, signature, OCR scan, and PDF export runs 100% inside your browser using local WebAssembly and IndexedDB crash recovery — your documents never touch any server.",
+    "relatedTools": [
+      { "id": "compress-pdf", "label": "Compress PDF" },
+      { "id": "merge-pdf", "label": "Merge PDF" },
+      { "id": "pdf-protect", "label": "Lock / Protect PDF" },
+      { "id": "pdf-to-image", "label": "PDF to Image" }
+    ],
+    "faqs": [
+      {
+        "q": "Can I edit existing text inside an already-created PDF?",
+        "a": "Yes. Select the Edit PDF Text tool (E), click any detected text block on the page, and rewrite it directly. The editor automatically samples the surrounding page background color so replacements blend seamlessly."
+      },
+      {
+        "q": "Does Pro PDF Editor work on scanned image PDFs?",
+        "a": "Yes. Click OCR Scan in the top ribbon to run local Tesseract WASM text recognition on the current page or all pages. Recognized text becomes searchable with Ctrl+F, editable, and embedded as an invisible searchable text layer on export."
+      },
+      {
+        "q": "Are my PDF files uploaded to a server or watermarked?",
+        "a": "No. Processing is 100% client-side in your browser, there are no watermarks, and no account or sign-up is required."
+      }
+    ]
+  },
+  "compress-pdf": {
+    "heading": "How to Compress a PDF Without Losing Clarity",
+    "howToSteps": [
+      {
+        "title": "Drop Your PDF File",
+        "detail": "Select any PDF up to 100 MB directly from your device. No upload queue or file-size paywall."
+      },
+      {
+        "title": "Pick a Compression Preset",
+        "detail": "Choose Low (200 DPI crisp print), Medium (balanced 40–60% savings), High (email-friendly), or Extreme for smallest size."
+      },
+      {
+        "title": "Compare Savings & Download",
+        "detail": "Review the exact before/after file sizes and download immediately — or hand off directly to Edit PDF or Lock PDF."
+      }
+    ],
+    "privacyHighlight": "PDF page re-encoding and object-stream optimization execute entirely in local browser memory with zero cloud uploads.",
+    "relatedTools": [
+      { "id": "edit-pdf", "label": "Edit PDF" },
+      { "id": "merge-pdf", "label": "Merge PDF" },
+      { "id": "split-pdf", "label": "Split PDF" },
+      { "id": "pdf-to-image", "label": "PDF to Image" }
+    ],
+    "faqs": [
+      {
+        "q": "How much smaller will my compressed PDF be?",
+        "a": "Image-heavy scans and brochures typically shrink by 40% to 80% on Medium or High presets. If a text-only PDF is already compact, the compressor automatically falls back to lossless stream optimization so output never grows larger than the original."
+      },
+      {
+        "q": "Is there a daily file limit or watermark?",
+        "a": "No. You can compress unlimited PDFs for free with zero watermarks and no sign-up."
+      },
+      {
+        "q": "Is it safe to compress bank statements or legal contracts here?",
+        "a": "Yes. Your PDF stays strictly on your own device and is never transmitted over the network."
+      }
+    ]
+  },
+  "merge-pdf": {
+    "heading": "How to Combine Multiple PDFs Into One File",
+    "howToSteps": [
+      {
+        "title": "Select or Drop PDF Files",
+        "detail": "Add two or more PDF documents in any order straight from your computer or phone."
+      },
+      {
+        "title": "Reorder Files Visually",
+        "detail": "Arrange the merge sequence cleanly and remove any unwanted document before combining."
+      },
+      {
+        "title": "Merge & Download Instantly",
+        "detail": "Generate one unified PDF locally with original vector text, fonts, and page quality preserved."
+      }
+    ],
+    "privacyHighlight": "PDF merging uses local pdf-lib assembly inside your browser tab — zero files ever leave your device.",
+    "relatedTools": [
+      { "id": "split-pdf", "label": "Split PDF" },
+      { "id": "compress-pdf", "label": "Compress PDF" },
+      { "id": "edit-pdf", "label": "Edit PDF" },
+      { "id": "organize-pdf", "label": "Organize PDF" }
+    ],
+    "faqs": [
+      {
+        "q": "Does merging PDFs reduce text or image quality?",
+        "a": "No. Pages are copied losslessly at the PDF object level so crisp vector text, links, and embedded graphics retain their exact original quality."
+      },
+      {
+        "q": "How many PDF files can I combine at once?",
+        "a": "You can merge dozens of PDFs in a single pass, limited only by your browser's available RAM."
+      },
+      {
+        "q": "Can I combine PDFs with different page sizes like A4 and Letter?",
+        "a": "Yes. Each page keeps its native dimensions and orientation cleanly inside the merged document."
+      }
+    ]
+  },
+  "split-pdf": {
+    "heading": "How to Split a PDF Into Separate Pages or Ranges",
+    "howToSteps": [
+      {
+        "title": "Upload Your Multi-Page PDF",
+        "detail": "Load any PDF locally to view total page count and configure how you want to split it."
+      },
+      {
+        "title": "Choose Page Ranges or Individual Pages",
+        "detail": "Extract specific page ranges (like 1–3, 5, 8–10) or burst every page into its own standalone PDF."
+      },
+      {
+        "title": "Export Clean PDF or ZIP",
+        "detail": "Download your extracted PDF immediately — lossless, private, and watermark-free."
+      }
+    ],
+    "privacyHighlight": "All page extraction runs locally in JavaScript with zero server upload or retention.",
+    "relatedTools": [
+      { "id": "merge-pdf", "label": "Merge PDF" },
+      { "id": "delete-pdf-pages", "label": "Delete PDF Pages" },
+      { "id": "compress-pdf", "label": "Compress PDF" },
+      { "id": "edit-pdf", "label": "Edit PDF" }
+    ],
+    "faqs": [
+      {
+        "q": "Can I extract just specific pages like 2-5 and 9?",
+        "a": "Yes. Enter comma-separated page numbers and ranges to produce a clean new PDF containing only the pages you need."
+      },
+      {
+        "q": "Does splitting change the original PDF file on my device?",
+        "a": "No. Your original file remains untouched; the tool creates and downloads brand-new output files."
+      },
+      {
+        "q": "Is Split PDF completely free without sign-up?",
+        "a": "Yes, unlimited splits are free with no login, no ads blocking downloads, and no watermarks."
+      }
+    ]
+  },
+  "pdf-to-image": {
+    "heading": "How to Convert PDF Pages to High-Res PNG or JPG",
+    "howToSteps": [
+      {
+        "title": "Open Any PDF Document",
+        "detail": "Drop your PDF to detect all pages automatically inside the browser."
+      },
+      {
+        "title": "Choose PNG or JPEG & Page Range",
+        "detail": "Pick lossless PNG for sharp slides/diagrams or compact JPEG for sharing, and select all pages or a custom range."
+      },
+      {
+        "title": "Download Individually or as ZIP",
+        "detail": "Preview every rendered high-DPI page image and save individual files or bundle all pages into one ZIP archive."
+      }
+    ],
+    "privacyHighlight": "PDF.js renders every page directly on a local HTML5 canvas — zero images or documents are sent to any server.",
+    "relatedTools": [
+      { "id": "image-to-pdf", "label": "Image to PDF" },
+      { "id": "compress-image", "label": "Compress Image" },
+      { "id": "edit-pdf", "label": "Edit PDF" },
+      { "id": "compress-pdf", "label": "Compress PDF" }
+    ],
+    "faqs": [
+      {
+        "q": "Should I export PDF pages as PNG or JPEG?",
+        "a": "Choose PNG for text documents, invoices, and charts where sharp edges matter. Choose JPEG when you want smaller file sizes for photo-heavy pages or messaging apps."
+      },
+      {
+        "q": "What resolution are the exported page images?",
+        "a": "Pages render at 2× high-DPI scale by default so fine typography and charts remain razor-sharp on Retina and 4K displays."
+      },
+      {
+        "q": "Can I convert only specific pages instead of the whole PDF?",
+        "a": "Yes. Enter a custom range like 1-3, 7 in the Page Range field before clicking Convert."
+      }
+    ]
+  },
+  "image-to-pdf": {
+    "heading": "How to Convert JPG, PNG & WebP Images Into One PDF",
+    "howToSteps": [
+      {
+        "title": "Add One or Multiple Photos",
+        "detail": "Drop JPG, PNG, or WebP scans, receipts, or slides in any order."
+      },
+      {
+        "title": "Arrange Pages & Page Layout",
+        "detail": "Reorder images and choose A4, Letter, or Fit-to-Image sizing with clean margins."
+      },
+      {
+        "title": "Create & Download PDF",
+        "detail": "Compile all selected images into a single portable PDF instantly on your device."
+      }
+    ],
+    "privacyHighlight": "Images are embedded into your PDF locally inside browser memory — your photos never leave your phone or PC.",
+    "relatedTools": [
+      { "id": "pdf-to-image", "label": "PDF to Image" },
+      { "id": "compress-pdf", "label": "Compress PDF" },
+      { "id": "edit-pdf", "label": "Edit PDF" },
+      { "id": "merge-pdf", "label": "Merge PDF" }
+    ],
+    "faqs": [
+      {
+        "q": "Which image formats are supported?",
+        "a": "JPG, JPEG, PNG, and WebP images are supported and automatically normalized for clean PDF embedding."
+      },
+      {
+        "q": "Can I combine photos taken from my phone camera into one PDF?",
+        "a": "Yes. Drop multiple mobile photos, set your preferred page order, and download a single ready-to-share PDF."
+      },
+      {
+        "q": "How can I shrink the resulting PDF if my photos are large?",
+        "a": "After generating your PDF, open it in Compress PDF on Zezha Tools to shrink the file size by up to 70%."
+      }
+    ]
+  },
+  "word-to-pdf": {
+    "heading": "How to Convert Word (.docx) Documents to PDF Locally",
+    "howToSteps": [
+      {
+        "title": "Select Your .docx Word File",
+        "detail": "Drop a Microsoft Word (.docx) file directly into the browser converter."
+      },
+      {
+        "title": "Preview Formatted Document",
+        "detail": "Review headings, paragraphs, tables, and styles converted cleanly in-browser."
+      },
+      {
+        "title": "Export Clean PDF",
+        "detail": "Download your ready-to-share PDF document with zero server upload or Office license required."
+      }
+    ],
+    "privacyHighlight": "Your .docx file is parsed and converted entirely on your device — confidential resumes and contracts stay private.",
+    "relatedTools": [
+      { "id": "edit-pdf", "label": "Edit PDF" },
+      { "id": "compress-pdf", "label": "Compress PDF" },
+      { "id": "merge-pdf", "label": "Merge PDF" },
+      { "id": "html-to-pdf", "label": "HTML to PDF" }
+    ],
+    "faqs": [
+      {
+        "q": "Do I need Microsoft Word installed to convert DOCX to PDF?",
+        "a": "No. The converter parses modern .docx files right inside your browser on Windows, Mac, Linux, Android, or iOS."
+      },
+      {
+        "q": "Are tables, bold styling, and bullet lists preserved?",
+        "a": "Yes. Standard Word formatting including headings, bold/italic text, lists, and tables is preserved cleanly."
+      },
+      {
+        "q": "Can I sign or annotate the PDF after converting?",
+        "a": "Yes — open the downloaded PDF in Pro PDF Editor to sign, add stamps, or fill forms."
+      }
+    ]
+  },
+  "remove-background": {
+    "heading": "How to Remove Photo Backgrounds Free With On-Device AI",
+    "howToSteps": [
+      {
+        "title": "Drop a Portrait, Product, or Logo",
+        "detail": "Upload any JPG, PNG, or WebP photo directly into the studio — zero server processing."
+      },
+      {
+        "title": "Pick AI Cutout or Click-to-Sample Mode",
+        "detail": "Use on-device AI Portrait / Objects segmentation for real photos, or switch to Edge Flood / Chroma Key with an eyedropper for logos and green screens."
+      },
+      {
+        "title": "Refine Edges, Download, or Continue Editing",
+        "detail": "Compare with the interactive split slider, auto-trim transparent margins, download PNG, or hand off directly to Photo Editor or Circle Crop."
+      }
+    ],
+    "privacyHighlight": "On-device AI segmentation (MediaPipe WASM/WebGL) and Web Worker pixel matting run 100% locally — your portraits never upload to external clouds.",
+    "relatedTools": [
+      { "id": "photo-editor", "label": "Photo Editor" },
+      { "id": "circle-crop", "label": "Circle Crop" },
+      { "id": "image-resize", "label": "Image Resizer" },
+      { "id": "compress-image", "label": "Compress Image" }
+    ],
+    "faqs": [
+      {
+        "q": "Does AI Background Remover work on outdoor portraits and pets?",
+        "a": "Yes. Choose AI Portrait / People for human subjects and hair edges, or switch to AI Objects / Pets (DeepLabV3) for products, vehicles, and animals."
+      },
+      {
+        "q": "Can I replace the removed background with a solid color?",
+        "a": "Yes. Toggle 'Replace background with solid color' to create passport-style white/blue backgrounds or clean e-commerce product shots."
+      },
+      {
+        "q": "Is full-resolution PNG download free without credits?",
+        "a": "Yes. Full-resolution transparent PNG exports are 100% free with no credit limits or watermarks."
+      }
+    ]
+  },
+  "compress-image": {
+    "heading": "How to Compress JPG, PNG & WebP Images Without Blur",
+    "howToSteps": [
+      {
+        "title": "Drop One or Multiple Images",
+        "detail": "Select PNG, JPEG, or WebP files to optimize instantly inside your browser."
+      },
+      {
+        "title": "Adjust Quality & Output Format",
+        "detail": "Dial in exact compression quality or convert heavy PNGs to lightweight WebP/JPEG while seeing live file-size savings."
+      },
+      {
+        "title": "Download Optimized Images",
+        "detail": "Save compressed photos individually or in bulk — ready for faster websites, email, and uploads."
+      }
+    ],
+    "privacyHighlight": "Image encoding happens completely locally via browser canvas/bitmap pipelines — your photos are never uploaded.",
+    "relatedTools": [
+      { "id": "image-resize", "label": "Image Resizer" },
+      { "id": "photo-editor", "label": "Photo Editor" },
+      { "id": "image-crop", "label": "Image Cropper" },
+      { "id": "remove-background", "label": "Remove Background" }
+    ],
+    "faqs": [
+      {
+        "q": "Which format gives the smallest file size for websites?",
+        "a": "WebP typically achieves 25%–35% smaller file sizes than JPEG at matching visual clarity while supporting transparency like PNG."
+      },
+      {
+        "q": "Will compressing strip hidden EXIF camera metadata?",
+        "a": "Yes. Re-encoding through the local canvas strips embedded GPS location and camera metadata automatically for extra privacy."
+      },
+      {
+        "q": "Is there a limit on image dimensions or count?",
+        "a": "No artificial limits or daily quotas — optimize as many photos as your browser memory comfortably handles."
+      }
+    ]
+  },
+  "photo-editor": {
+    "heading": "How to Edit, Crop, Resize & Filter Photos Locally",
+    "howToSteps": [
+      {
+        "title": "Open Any Photo in the Studio",
+        "detail": "Drop a JPG, PNG, WebP, or AVIF image — or hand one straight over from Background Remover."
+      },
+      {
+        "title": "Adjust Lighting, Filters, Crop & Transform",
+        "detail": "Drag interactive crop handles with aspect ratios (1:1, 16:9, 4:5), apply 1-click presets, tune exposure/contrast/vignette, and undo/redo with Ctrl+Z."
+      },
+      {
+        "title": "Export PNG, JPG, or WebP",
+        "detail": "Preview estimated output size in real time, hold to compare Original, and download your finished edit."
+      }
+    ],
+    "privacyHighlight": "Every filter, crop, and resize runs locally on your GPU/CPU canvas with zero server uploads.",
+    "relatedTools": [
+      { "id": "remove-background", "label": "Remove Background" },
+      { "id": "image-crop", "label": "Image Cropper" },
+      { "id": "compress-image", "label": "Compress Image" },
+      { "id": "circle-crop", "label": "Circle Crop" }
+    ],
+    "faqs": [
+      {
+        "q": "Can I undo edits if I change my mind?",
+        "a": "Yes. Photo Editor includes multi-step Undo/Redo history (Ctrl+Z / Ctrl+Shift+Z) plus a Hold Original comparison button."
+      },
+      {
+        "q": "Does Photo Editor support social media aspect ratios?",
+        "a": "Yes. Switch to the Crop tab to lock 1:1 (Instagram Square), 4:5 (Portrait), 16:9 (YouTube/X), or 9:16 (Stories/Reels)."
+      },
+      {
+        "q": "Can I remove the background right after editing my photo?",
+        "a": "Yes — click Continue to Remove Background at the bottom of the controls to transfer your edited image directly in memory."
+      }
+    ]
+  },
+  "image-crop": {
+    "heading": "How to Crop an Image to Exact Pixels or Aspect Ratios",
+    "howToSteps": [
+      {
+        "title": "Drop Your Image",
+        "detail": "Load any PNG, JPEG, WebP, or AVIF file directly from your device."
+      },
+      {
+        "title": "Drag the Visual Crop Box",
+        "detail": "Move or resize the 8 crop handles directly on the image, or pick a locked ratio like 1:1, 16:9, 4:3, 4:5, or 9:16."
+      },
+      {
+        "title": "Download Crisp Cropped Output",
+        "detail": "Choose PNG, JPG, or WebP with live file-size estimate and download immediately."
+      }
+    ],
+    "privacyHighlight": "Cropping runs 100% inside your browser canvas with zero image uploads.",
+    "relatedTools": [
+      { "id": "photo-editor", "label": "Photo Editor" },
+      { "id": "circle-crop", "label": "Circle Crop" },
+      { "id": "image-resize", "label": "Image Resizer" },
+      { "id": "compress-image", "label": "Compress Image" }
+    ],
+    "faqs": [
+      {
+        "q": "Can I enter exact pixel coordinates and width/height?",
+        "a": "Yes. You can drag visually on the canvas or type exact pixel values for X, Y, Width, and Height."
+      },
+      {
+        "q": "Does cropping preserve transparent PNG backgrounds?",
+        "a": "Yes. Keep output format set to PNG or WebP to retain 100% alpha transparency."
+      },
+      {
+        "q": "Can I crop an image into a circle for avatars?",
+        "a": "Yes — click Continue to Circle Crop / Border right from the studio to turn your photo into a clean circular avatar PNG."
+      }
+    ]
+  },
+  "audio-trimmer": {
+    "heading": "How to Trim & Cut Audio Online (WAV & MP3 Export)",
+    "howToSteps": [
+      {
+        "title": "Drop Any Audio or Video File",
+        "detail": "Load MP3, WAV, M4A, OGG, FLAC, or even extract audio directly from an MP4/WebM clip."
+      },
+      {
+        "title": "Drag Waveform Handles & Audition",
+        "detail": "Drag directly on the high-DPI waveform to select your clip, press Space to listen with live fade-in/fade-out and volume adjustments."
+      },
+      {
+        "title": "Export Lossless WAV or MP3 (128–320 kbps)",
+        "detail": "Save as studio 16-bit WAV or compact MP3 locally, or continue straight to Normalize Audio or Fade Studio."
+      }
+    ],
+    "privacyHighlight": "Audio decoding, Web Audio DSP, and MP3/WAV encoding happen 100% inside your browser — your recordings never leave your device.",
+    "relatedTools": [
+      { "id": "normalize-audio", "label": "Normalize Audio" },
+      { "id": "audio-fade", "label": "Audio Fade In / Out" },
+      { "id": "extract-audio", "label": "Extract Audio from Video" },
+      { "id": "audio-joiner", "label": "Audio Joiner" }
+    ],
+    "faqs": [
+      {
+        "q": "Can I export trimmed audio as MP3 instead of large WAV files?",
+        "a": "Yes. Switch the output toggle to MP3 and choose 128, 192, or 320 kbps — encoded completely locally using an on-demand LAME MP3 encoder."
+      },
+      {
+        "q": "Can I hear fade-in, fade-out, and volume changes before saving?",
+        "a": "Yes. Clicking Play Selection previews your exact trim bounds, fade curves, and dB gain in real time through Web Audio."
+      },
+      {
+        "q": "Does Audio Trimmer support keyboard shortcuts?",
+        "a": "Yes. Press Space to play/stop the selection and adjust start/end precision down to 0.01 seconds."
+      }
+    ]
+  },
+  "video-trim": {
+    "heading": "How to Trim & Cut MP4/WebM Videos Fast in Your Browser",
+    "howToSteps": [
+      {
+        "title": "Open Any MP4, WebM, or MOV Clip",
+        "detail": "Drop your video to generate an interactive filmstrip timeline automatically — zero waiting for cloud uploads."
+      },
+      {
+        "title": "Drag Filmstrip Handles & Preview Audio",
+        "detail": "Set exact start and end timestamps on the filmstrip, nudge by frames, and loop-preview with audio."
+      },
+      {
+        "title": "Export Fast MP4 or WebM",
+        "detail": "Save locally using hardware-accelerated WebCodecs (faster than real time) with universal MediaRecorder fallback, or continue directly to Video to GIF or Extract Audio."
+      }
+    ],
+    "privacyHighlight": "Video trimming uses local WebCodecs and browser encoders so gigabytes of footage never need to upload anywhere.",
+    "relatedTools": [
+      { "id": "video-to-gif", "label": "Video to GIF" },
+      { "id": "extract-audio", "label": "Extract Audio" },
+      { "id": "video-compress", "label": "Compress Video" },
+      { "id": "video-crop", "label": "Crop Video" }
+    ],
+    "faqs": [
+      {
+        "q": "Does trimming keep my video's audio track intact?",
+        "a": "Yes. Both the fast WebCodecs MP4/WebM path and the fallback recorder preserve your clip's original audio unless you explicitly toggle Mute."
+      },
+      {
+        "q": "Why is export faster than real time on modern browsers?",
+        "a": "On Chromium, Edge, and Safari browsers supporting WebCodecs, Zezha Tools uses hardware-accelerated Mediabunny muxing so a 60-second clip can trim in just a few seconds."
+      },
+      {
+        "q": "Can I turn my trimmed clip straight into an animated GIF?",
+        "a": "Yes — click Convert to GIF in the Continue bar below the player to pass your trimmed clip directly in memory."
+      }
+    ]
+  },
+  "video-to-gif": {
+    "heading": "How to Convert Any Video Clip to a Smooth Animated GIF",
+    "howToSteps": [
+      {
+        "title": "Load Your Video File",
+        "detail": "Drop an MP4, WebM, or MOV video straight from your computer or phone."
+      },
+      {
+        "title": "Trim Exact Moment & Pick FPS / Width",
+        "detail": "Drag the filmstrip handles to isolate the perfect loop and choose frame rate (5–20 FPS) and width (320–720 px)."
+      },
+      {
+        "title": "Encode in Background Worker & Save",
+        "detail": "Watch live progress as the Web Worker encodes a smooth, crisp GIF without freezing your browser tab."
+      }
+    ],
+    "privacyHighlight": "Frame capture and GIF palette quantization execute in a local Web Worker — your videos stay 100% private.",
+    "relatedTools": [
+      { "id": "video-trim", "label": "Trim Video" },
+      { "id": "gif-frames", "label": "GIF Frame Extractor" },
+      { "id": "video-compress", "label": "Compress Video" },
+      { "id": "video-frames", "label": "Video Frame Extractor" }
+    ],
+    "faqs": [
+      {
+        "q": "What settings make the best quality vs. file size for GIFs?",
+        "a": "For crisp, lightweight GIFs under 3 MB, keep clips between 2–6 seconds at 10–12 FPS and 480 px width."
+      },
+      {
+        "q": "Are watermarks added to exported GIFs?",
+        "a": "Never. Every generated GIF is completely clean and free to use anywhere."
+      },
+      {
+        "q": "Will large GIF encoding freeze my browser?",
+        "a": "No. Quantization and LZW encoding run off the main thread inside a dedicated Web Worker."
+      }
+    ]
+  },
+  "emi-calculator": {
+    "heading": "How to Calculate Monthly Loan EMI & Amortization",
+    "howToSteps": [
+      {
+        "title": "Enter Loan Amount, Interest Rate & Tenure",
+        "detail": "Slide or type your principal amount, annual interest rate (% p.a.), and duration in years or months."
+      },
+      {
+        "title": "Inspect Total Interest & Principal Breakdown",
+        "detail": "View instant monthly EMI, total interest payable, total outlay, and interactive visual breakdown."
+      },
+      {
+        "title": "Compare Scenarios & Export Schedule",
+        "detail": "Test shorter tenures or prepayments to see exact interest saved across the life of your loan."
+      }
+    ],
+    "privacyHighlight": "All financial numbers compute instantly in your browser — no personal loan inputs are logged or shared.",
+    "relatedTools": [
+      { "id": "loan-calculator", "label": "Loan Calculator" },
+      { "id": "loan-compare", "label": "Loan Compare" },
+      { "id": "sip-calculator", "label": "SIP Calculator" },
+      { "id": "fd-calculator", "label": "FD Calculator" }
+    ],
+    "faqs": [
+      {
+        "q": "What formula is used to calculate monthly EMI?",
+        "a": "Standard reducing-balance formula: EMI = P × r × (1 + r)^n / ((1 + r)^n − 1), where P is principal, r is monthly interest rate (annual rate / 12 / 100), and n is total monthly installments."
+      },
+      {
+        "q": "Does this work for Home Loans, Car Loans, and Personal Loans?",
+        "a": "Yes. Any fixed-rate reducing-balance loan in India or globally follows the exact same EMI math."
+      },
+      {
+        "q": "How can I reduce total interest on my loan?",
+        "a": "Even a modest reduction in tenure or periodic lump-sum principal prepayment early in the loan dramatically reduces total interest paid."
+      }
+    ]
+  },
+  "loan-calculator": {
+    "heading": "How to Plan Loan Repayments & Total Borrowing Cost",
+    "howToSteps": [
+      {
+        "title": "Set Loan Principal & Rate",
+        "detail": "Enter the borrowing amount and lender interest rate to model your exact payment schedule."
+      },
+      {
+        "title": "Select Repayment Tenure",
+        "detail": "Adjust months or years to balance comfortable monthly cash flow against total interest paid."
+      },
+      {
+        "title": "Review Yearly & Monthly Schedule",
+        "detail": "Inspect how each payment splits between principal reduction and interest over time."
+      }
+    ],
+    "privacyHighlight": "100% private browser calculation — zero data sent to lenders, brokers, or third-party trackers.",
+    "relatedTools": [
+      { "id": "emi-calculator", "label": "EMI Calculator" },
+      { "id": "loan-compare", "label": "Loan Compare" },
+      { "id": "dti-calculator", "label": "DTI Calculator" },
+      { "id": "mortgage-calculator", "label": "Mortgage Calculator" }
+    ],
+    "faqs": [
+      {
+        "q": "Why is interest higher in the early months of a loan?",
+        "a": "Under reducing-balance amortization, interest each month is calculated on the remaining principal. Because the balance is highest at the start, a larger share of early payments goes toward interest."
+      },
+      {
+        "q": "Can I compare two different bank loan offers side by side?",
+        "a": "Yes — use Zezha Tools' Loan Compare Calculator to compare rates, tenures, and total payable cost side by side."
+      },
+      {
+        "q": "Does the calculator store my financial details?",
+        "a": "No. Calculations happen entirely in local memory and disappear when you close the page."
+      }
+    ]
+  },
+  "sip-calculator": {
+    "heading": "How to Estimate Mutual Fund SIP Returns & Wealth Growth",
+    "howToSteps": [
+      {
+        "title": "Enter Monthly SIP Investment",
+        "detail": "Choose your monthly investment amount and expected annual return rate (% CAGR)."
+      },
+      {
+        "title": "Pick Your Investment Horizon",
+        "detail": "Adjust years from short-term goals (3–5 yrs) to long-term wealth compounding (15–30 yrs)."
+      },
+      {
+        "title": "Analyze Invested vs. Compounded Gains",
+        "detail": "See total amount invested, estimated wealth gained, and final maturity value instantly."
+      }
+    ],
+    "privacyHighlight": "Private client-side SIP wealth projection with no phone-number gates or advisor spam.",
+    "relatedTools": [
+      { "id": "fd-calculator", "label": "FD Calculator" },
+      { "id": "rd-calculator", "label": "RD Calculator" },
+      { "id": "compound-interest", "label": "Compound Interest" },
+      { "id": "fire-calculator", "label": "FIRE Calculator" }
+    ],
+    "faqs": [
+      {
+        "q": "How does a SIP calculator compute future maturity value?",
+        "a": "It compounds each monthly installment at the periodic monthly rate: FV = P × [((1 + i)^n − 1) / i] × (1 + i), reflecting investments made at the beginning of each month."
+      },
+      {
+        "q": "Are mutual fund SIP returns guaranteed?",
+        "a": "No. Mutual fund returns are market-linked; this calculator helps you model realistic conservative (8–10%) and growth (12–14%) scenarios."
+      },
+      {
+        "q": "Why does starting a SIP 5 years earlier matter so much?",
+        "a": "Because compounding is exponential, the final years generate the largest share of wealth — starting earlier gives your corpus extra compounding cycles."
+      }
+    ]
+  },
+  "fd-calculator": {
+    "heading": "How to Calculate Fixed Deposit (FD) Maturity & Interest",
+    "howToSteps": [
+      {
+        "title": "Enter Deposit Amount & FD Rate",
+        "detail": "Input your principal deposit and your bank or post-office annual FD interest rate."
+      },
+      {
+        "title": "Select Tenure & Compounding Frequency",
+        "detail": "Choose duration in years/months and quarterly, half-yearly, or annual compounding."
+      },
+      {
+        "title": "View Exact Maturity Amount",
+        "detail": "Check total interest earned and final maturity payout instantly."
+      }
+    ],
+    "privacyHighlight": "Computes locally in your browser with zero login or banking data collection.",
+    "relatedTools": [
+      { "id": "rd-calculator", "label": "RD Calculator" },
+      { "id": "sip-calculator", "label": "SIP Calculator" },
+      { "id": "tds-calculator", "label": "TDS Calculator" },
+      { "id": "compound-interest", "label": "Compound Interest" }
+    ],
+    "faqs": [
+      {
+        "q": "How do Indian banks normally compound Fixed Deposit interest?",
+        "a": "Most Indian banks compound cumulative FD interest quarterly (4 times a year), making the effective annual yield slightly higher than the nominal rate."
+      },
+      {
+        "q": "Is FD interest taxable?",
+        "a": "Yes. Interest earned on Fixed Deposits is taxed as per your income tax slab, and banks may deduct TDS if annual interest crosses statutory thresholds."
+      },
+      {
+        "q": "Can senior citizens calculate higher FD rates here?",
+        "a": "Yes — simply enter the senior citizen rate (typically +0.50% higher) in the interest rate field."
+      }
+    ]
+  },
+  "gst-vat-calculator": {
+    "heading": "How to Add or Remove GST / VAT Accurately",
+    "howToSteps": [
+      {
+        "title": "Choose GST Exclusive or Inclusive Mode",
+        "detail": "Select Add GST to calculate final invoice value from net price, or Remove GST to extract tax from a GST-inclusive total."
+      },
+      {
+        "title": "Enter Amount & Tax Slab",
+        "detail": "Pick standard slabs (5%, 12%, 18%, 28%) or enter any custom VAT/sales tax rate."
+      },
+      {
+        "title": "View CGST, SGST & IGST Split",
+        "detail": "Get exact pre-tax base amount, tax component split (CGST + SGST), and final invoice total ready to copy."
+      }
+    ],
+    "privacyHighlight": "Instant local GST & VAT math for billing and invoicing with zero data stored externally.",
+    "relatedTools": [
+      { "id": "tds-calculator", "label": "TDS Calculator" },
+      { "id": "income-tax-estimator", "label": "Income Tax Estimator" },
+      { "id": "profit-loss-calculator", "label": "Profit & Loss" },
+      { "id": "invoice-generator", "label": "Invoice Generator" }
+    ],
+    "faqs": [
+      {
+        "q": "How do I reverse-calculate GST from a GST-inclusive price?",
+        "a": "Divide the gross amount by (1 + GST%/100) to get the base amount. For example, at 18% GST, Base = Gross / 1.18 and GST = Gross − Base."
+      },
+      {
+        "q": "What is the difference between CGST + SGST and IGST?",
+        "a": "For intra-state sales (within the same state), GST splits 50/50 into CGST and SGST. For inter-state sales, the full rate is charged as IGST."
+      },
+      {
+        "q": "Can I use this for international VAT or Sales Tax too?",
+        "a": "Yes — enter any custom percentage (like 20% UK VAT or 7.5% sales tax) for identical inclusive/exclusive tax breakdowns."
+      }
+    ]
+  },
+  "income-tax-estimator": {
+    "heading": "How to Estimate India Income Tax (New vs. Old Regime)",
+    "howToSteps": [
+      {
+        "title": "Enter Annual Salary & Other Income",
+        "detail": "Provide your gross annual income and applicable allowances or deductions."
+      },
+      {
+        "title": "Review Slab-Wise Tax Breakdown",
+        "detail": "Inspect exact slab tax, standard deduction, Section 87A rebate, surcharge, and 4% health & education cess."
+      },
+      {
+        "title": "Compare Old vs. New Tax Regime",
+        "detail": "See which regime leaves more take-home pay in your pocket before filing."
+      }
+    ],
+    "privacyHighlight": "Your salary and deduction details stay strictly inside your browser tab and are never uploaded or logged.",
+    "relatedTools": [
+      { "id": "new-regime-tax", "label": "New Regime Tax" },
+      { "id": "old-regime-tax", "label": "Old Regime Tax" },
+      { "id": "tax-compare", "label": "Tax Compare" },
+      { "id": "tds-calculator", "label": "TDS Calculator" }
+    ],
+    "faqs": [
+      {
+        "q": "Should I choose the New Tax Regime or Old Tax Regime?",
+        "a": "The New Regime offers lower slab rates and a higher standard deduction with simpler compliance, while the Old Regime can save more if you claim substantial deductions (HRA, 80C, 80D, Home Loan interest)."
+      },
+      {
+        "q": "Does the calculator include 4% Health & Education Cess?",
+        "a": "Yes. Applicable cess and rebates are factored into the final net tax estimate."
+      },
+      {
+        "q": "Is my income information stored anywhere?",
+        "a": "No — everything executes locally in JavaScript with zero server transmission."
+      }
+    ]
+  },
+  "tds-calculator": {
+    "heading": "How to Calculate TDS Deduction Under Indian Income Tax Sections",
+    "howToSteps": [
+      {
+        "title": "Select Applicable TDS Section",
+        "detail": "Pick the payment category (194C Contractors, 194J Professional Fees, 194I Rent, 194A Interest, etc.)."
+      },
+      {
+        "title": "Enter Payment Amount & PAN Status",
+        "detail": "Specify invoice value and whether the recipient has provided a valid PAN."
+      },
+      {
+        "title": "Get Exact TDS & Net Payable Amount",
+        "detail": "See threshold applicability, exact TDS to deduct, and net payout to transfer to the vendor."
+      }
+    ],
+    "privacyHighlight": "All payroll and vendor TDS computations run locally inside your browser.",
+    "relatedTools": [
+      { "id": "gst-vat-calculator", "label": "GST / VAT Calculator" },
+      { "id": "income-tax-estimator", "label": "Income Tax Estimator" },
+      { "id": "invoice-generator", "label": "Invoice Generator" },
+      { "id": "salary-calculator", "label": "Salary Calculator" }
+    ],
+    "faqs": [
+      {
+        "q": "What happens if a payee does not furnish their PAN?",
+        "a": "Under Section 206AA, if a valid PAN is not provided, TDS must generally be deducted at the higher of the prescribed rate or 20%."
+      },
+      {
+        "q": "Is TDS calculated on the GST component of an invoice?",
+        "a": "No. When GST is shown separately on a vendor invoice, TDS is deducted only on the pre-GST taxable value."
+      },
+      {
+        "q": "Can freelancers and businesses use this before raising invoices?",
+        "a": "Yes — it helps both vendors and accounts teams verify net receivable cash flow immediately."
+      }
+    ]
+  },
+  "bmi-calculator": {
+    "heading": "How to Calculate Your Body Mass Index (BMI) & Healthy Range",
+    "howToSteps": [
+      {
+        "title": "Select Metric (kg/cm) or Imperial (lb/ft)",
+        "detail": "Toggle unit systems seamlessly based on how you track height and weight."
+      },
+      {
+        "title": "Enter Height & Weight",
+        "detail": "Adjust sliders or type values for an immediate BMI score."
+      },
+      {
+        "title": "Review Category & Target Weight Band",
+        "detail": "Check your WHO BMI classification and healthy weight range for your height."
+      }
+    ],
+    "privacyHighlight": "Health metrics calculate locally in your browser with zero tracking or profile storage.",
+    "relatedTools": [
+      { "id": "calorie-calculator", "label": "Calorie Calculator (TDEE)" },
+      { "id": "body-fat-calculator", "label": "Body Fat % Calculator" },
+      { "id": "fitness-nutrition-planner", "label": "BMI & Nutrition Planner" },
+      { "id": "age-calculator", "label": "Age Calculator" }
+    ],
+    "faqs": [
+      {
+        "q": "What is considered a normal healthy BMI range?",
+        "a": "Under standard WHO guidelines for adults, a BMI between 18.5 and 24.9 is classified as Normal weight, 25.0–29.9 as Overweight, and 30.0+ as Obese."
+      },
+      {
+        "q": "Does BMI distinguish between muscle mass and body fat?",
+        "a": "No. BMI is a quick height-to-weight screening metric; muscular athletes may register higher BMI despite low body fat. Pair it with our Body Fat % Calculator for fuller context."
+      },
+      {
+        "q": "What formula computes BMI?",
+        "a": "BMI = weight (kg) / [height (m)]², or [weight (lb) / height (in)²] × 703."
+      }
+    ]
+  },
+  "age-calculator": {
+    "heading": "How to Calculate Exact Age in Years, Months & Days",
+    "howToSteps": [
+      {
+        "title": "Pick Your Date of Birth",
+        "detail": "Enter your birth date using the calendar picker or fast keyboard entry."
+      },
+      {
+        "title": "Optional Target Date",
+        "detail": "Calculate your exact age as of today or on any past/future exam, retirement, or eligibility cutoff date."
+      },
+      {
+        "title": "See Full Breakdown & Next Birthday",
+        "detail": "View exact years, months, days, total weeks, total days lived, and countdown to your next birthday."
+      }
+    ],
+    "privacyHighlight": "Runs 100% locally in your browser — your birth date is never transmitted anywhere.",
+    "relatedTools": [
+      { "id": "dob-calculator", "label": "DOB Calculator" },
+      { "id": "date-difference", "label": "Date Difference" },
+      { "id": "working-days", "label": "Working Days Calculator" },
+      { "id": "find-day-calculator", "label": "Find Day of Week" }
+    ],
+    "faqs": [
+      {
+        "q": "Does the Age Calculator accurately handle leap years like February 29?",
+        "a": "Yes. Exact calendar month lengths (28/29/30/31 days) and leap years are calculated precisely."
+      },
+      {
+        "q": "Can I check my exact age on a specific government exam cutoff date?",
+        "a": "Yes — change the 'Age at Date' field to any future or past cutoff date to verify eligibility immediately."
+      },
+      {
+        "q": "Can I also see total days and weeks lived?",
+        "a": "Yes. Alongside years/months/days, the breakdown displays total months, weeks, and days."
+      }
+    ]
+  },
+  "qr-generator": {
+    "heading": "How to Create Custom High-Res QR Codes (PNG & SVG)",
+    "howToSteps": [
+      {
+        "title": "Enter Any URL, Text, UPI, or Contact Info",
+        "detail": "Type or paste your link or payload to watch the QR code render instantaneously."
+      },
+      {
+        "title": "Customize Colors, Size & Error Correction",
+        "detail": "Style foreground/background contrast and pick higher error correction (Q/H) for print durability."
+      },
+      {
+        "title": "Download Crisp PNG or Vector SVG",
+        "detail": "Export print-ready vector SVG or high-DPI PNG with zero expiration or redirect tracking."
+      }
+    ],
+    "privacyHighlight": "Static QR codes are generated 100% locally with no tracking redirects — they work forever even offline.",
+    "relatedTools": [
+      { "id": "wifi-qr", "label": "Wi-Fi QR Code" },
+      { "id": "vcard-qr", "label": "Contact QR (vCard)" },
+      { "id": "qr-scanner", "label": "QR Code Scanner" },
+      { "id": "barcode-generator", "label": "Barcode Generator" }
+    ],
+    "faqs": [
+      {
+        "q": "Do QR codes created here ever expire or stop working?",
+        "a": "Never. These are direct static QR codes encoding your exact data with zero intermediary redirect server, so they never expire and have unlimited scans."
+      },
+      {
+        "q": "Which format is best for printing on flyers or business cards?",
+        "a": "Download SVG (scalable vector) for print design tools like Illustrator, Figma, or Canva so edges stay razor-sharp at any physical size."
+      },
+      {
+        "q": "Can I generate a Wi-Fi login QR code for guests?",
+        "a": "Yes — open our dedicated Wi-Fi QR Code tool linked below to encode SSID and password cleanly."
+      }
+    ]
+  },
+  "password-generator": {
+    "heading": "How to Generate Cryptographically Strong Passwords Locally",
+    "howToSteps": [
+      {
+        "title": "Choose Password Length & Character Sets",
+        "detail": "Pick length (12 to 64+ characters) and toggle uppercase, lowercase, digits, and symbols."
+      },
+      {
+        "title": "Generate Using Browser Web Crypto CSPRNG",
+        "detail": "Every character is sampled via window.crypto.getRandomValues() with unbiased rejection sampling — never weak Math.random()."
+      },
+      {
+        "title": "Check Entropy & Copy Safely",
+        "detail": "Verify strength/entropy bits and copy to clipboard in one click."
+      }
+    ],
+    "privacyHighlight": "Passwords are generated strictly inside your device's hardware CSPRNG (`crypto.getRandomValues`) and are never transmitted or stored.",
+    "relatedTools": [
+      { "id": "passphrase-generator", "label": "Passphrase Generator" },
+      { "id": "dev-password-checker", "label": "Password Checker" },
+      { "id": "totp-generator", "label": "2FA Code Generator" },
+      { "id": "encrypt-text", "label": "Encrypt Text" }
+    ],
+    "faqs": [
+      {
+        "q": "How long should a strong modern password be?",
+        "a": "Security experts recommend at least 16 random characters (roughly 95–105 bits of entropy) for critical accounts like email, banking, and password managers."
+      },
+      {
+        "q": "Why does Web Crypto randomness matter?",
+        "a": "Standard Math.random() is predictable and unsuitable for security. Zezha Tools uses browser cryptographically secure random bytes (CSPRNG) directly on your device."
+      },
+      {
+        "q": "Are generated passwords ever logged or sent to Zezha servers?",
+        "a": "Never. Generation happens offline inside your browser tab with zero network requests."
+      }
+    ]
+  }
+}

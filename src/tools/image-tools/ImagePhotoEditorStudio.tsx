@@ -4,7 +4,9 @@ import {
   Maximize2, Image as ImageIcon, Eye, Undo2, Redo2, Lock, Unlock, Check
 } from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
+import { ContinueToBar } from '../shared/ContinueToBar';
 import { canvasToBlob, downloadBlob, formatBytes, loadImageElement } from '../shared/download';
+import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
 
 export type PhotoEditorPreset = 'photo-editor' | 'image-crop' | 'image-rotate' | 'image-filters' | 'image-resize';
 
@@ -459,6 +461,26 @@ export const ImagePhotoEditorStudio: React.FC<Props> = ({ preset = 'photo-editor
     const base = file.name.replace(/\.[^.]+$/, '');
     downloadBlob(blob, `${base}-edited.${ext}`);
   };
+
+  const handoffImage = async (targetToolId: string) => {
+    if (!canvasRef.current || !file) return;
+    if (showOriginal) {
+      setShowOriginal(false);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    renderCanvas();
+    const blob = await canvasToBlob(canvasRef.current, 'image/png');
+    const outFile = new File([blob], `${file.name.replace(/\.[^.]+$/, '')}-edited.png`, { type: 'image/png' });
+    stageToolHandoff(targetToolId, outFile, title || cfg.title);
+  };
+
+  useEffect(() => {
+    const handoff = consumeToolHandoff(preset);
+    if (handoff?.file) {
+      void loadFile([handoff.file]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset]);
 
   const isCropInteractive = tab === 'crop' && !showOriginal && origW > 0 && origH > 0;
   const pctL = origW ? (cropX / origW) * 100 : 0;
@@ -942,6 +964,14 @@ export const ImagePhotoEditorStudio: React.FC<Props> = ({ preset = 'photo-editor
                   <span className="font-mono font-bold text-slate-700 dark:text-slate-200">{formatBytes(estBytes)}</span>
                 </div>
               )}
+              <ContinueToBar
+                compact
+                label="Continue to"
+                targets={[
+                  { id: 'remove-background', label: 'Remove Background', onClick: () => void handoffImage('remove-background') },
+                  { id: 'circle-crop', label: 'Circle Crop / Border', onClick: () => void handoffImage('circle-crop') },
+                ]}
+              />
             </div>
           </div>
         </div>

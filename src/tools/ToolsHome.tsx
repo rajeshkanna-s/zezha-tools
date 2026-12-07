@@ -52,6 +52,55 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
     }).filter(Boolean) as typeof MENU_SECTIONS;
   }, [hiddenIds]);
 
+  // Lightweight lookup map for instant icon/label resolution (Pinned Favorites & Recent History)
+  const toolLookupById = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; label: string; icon: React.FC<any>; sectionId: string; sectionLabel: string }
+    >();
+    visibleSections.forEach((section) => {
+      if (section.items.length > 0) {
+        section.items.forEach((item) => {
+          if (!map.has(item.id)) {
+            map.set(item.id, {
+              id: item.id,
+              label: item.label,
+              icon: item.icon,
+              sectionId: section.id,
+              sectionLabel: section.label,
+            });
+          }
+        });
+      } else if (!map.has(section.id)) {
+        map.set(section.id, {
+          id: section.id,
+          label: section.label,
+          icon: section.icon,
+          sectionId: section.id,
+          sectionLabel: section.label,
+        });
+      }
+    });
+    return map;
+  }, [visibleSections]);
+
+  // Resolved Pinned Favorites (persisted in localStorage via useFavouriteTools)
+  const pinnedTools = useMemo(() => {
+    return favouriteIds
+      .map((id) => toolLookupById.get(id))
+      .filter((t): t is NonNullable<typeof t> => Boolean(t));
+  }, [favouriteIds, toolLookupById]);
+
+  // Deduplicated recently used tools
+  const uniqueRecentTools = useMemo(() => {
+    const seen = new Set<string>();
+    return recentTools.filter((ev) => {
+      if (!ev.toolId || seen.has(ev.toolId)) return false;
+      seen.add(ev.toolId);
+      return true;
+    });
+  }, [recentTools]);
+
   // Flattened deduplicated list of all visible tools for searching (built lazily only when searching)
   const allVisibleTools = useMemo(() => {
     if (!hasQuery) return [];
@@ -208,26 +257,109 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
         </div>
       ) : (
         <div className="space-y-10">
+          {/* Pinned Favorites Strip */}
+          {pinnedTools.length > 0 && (
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between border-b border-amber-100 dark:border-amber-900/40 pb-2 gap-2">
+                <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-extrabold text-lg">
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200/70 dark:border-amber-800 flex items-center justify-center text-amber-500">
+                    <Star size={16} className="fill-amber-400 text-amber-500" />
+                  </div>
+                  <h2>Pinned Favorites</h2>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
+                    {pinnedTools.length}
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-slate-400 hidden sm:inline">
+                  Click the star on any tool to pin or unpin
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {pinnedTools.map((tool) => {
+                  const Icon = tool.icon;
+                  return (
+                    <div
+                      key={`pin-${tool.id}`}
+                      onMouseEnter={() => prefetchTool(tool.id)}
+                      onTouchStart={() => prefetchTool(tool.id)}
+                      onClick={() => handleNavigate(tool.sectionId, tool.id)}
+                      className="group flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-br from-amber-50/50 via-white to-white dark:from-amber-950/20 dark:via-slate-900 dark:to-slate-900 border border-amber-200/70 dark:border-amber-800/60 hover:border-amber-400 shadow-2xs hover:shadow-md transition-all cursor-pointer"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-amber-100/80 dark:bg-amber-950 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <Icon size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 group-hover:text-primary truncate">
+                          {tool.label}
+                        </div>
+                        <div className="text-[10px] font-semibold text-slate-400 truncate mt-0.5">
+                          {tool.sectionLabel}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFavourite(tool.id);
+                        }}
+                        title="Unpin from Favorites"
+                        aria-label={`Unpin ${tool.label}`}
+                        className="p-1.5 rounded-lg text-amber-400 hover:bg-amber-100/70 dark:hover:bg-amber-950 transition-colors shrink-0"
+                      >
+                        <Star size={15} className="fill-amber-400" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Quick Access Section */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2 text-slate-800 font-extrabold text-lg border-b border-slate-100 pb-2">
-              <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/50 flex items-center justify-center text-slate-600">
-                <Zap size={16} className="text-amber-500 fill-amber-500" />
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
+              <div className="flex items-center gap-2 text-slate-800 font-extrabold text-lg">
+                <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/50 flex items-center justify-center text-slate-600">
+                  <Zap size={16} className="text-amber-500 fill-amber-500" />
+                </div>
+                <h2>Quick Access</h2>
               </div>
-              <h2>Quick Access</h2>
+              {pinnedTools.length === 0 && (
+                <span className="text-[11px] font-medium text-slate-400 hidden sm:inline-flex items-center gap-1">
+                  <Star size={12} className="text-amber-400" /> Star any tool to pin it here
+                </span>
+              )}
             </div>
             
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-3">
               {quickAccessTools.map(tool => {
                 const Icon = tool.icon;
+                const isFav = favouriteIds.includes(tool.id);
                 return (
                   <div
                     key={tool.id}
                     onMouseEnter={() => prefetchTool(tool.id)}
                     onTouchStart={() => prefetchTool(tool.id)}
                     onClick={() => handleNavigate(tool.sectionId, tool.id)}
-                    className="group bg-white rounded-2xl border border-slate-200/60 p-3 shadow-sm hover:shadow-md hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col items-center justify-center text-center space-y-2"
+                    className="relative group bg-white rounded-2xl border border-slate-200/60 p-3 shadow-sm hover:shadow-md hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col items-center justify-center text-center space-y-2"
                   >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavourite(tool.id);
+                      }}
+                      title={isFav ? 'Unpin from Favorites' : 'Pin to Favorites'}
+                      aria-label={isFav ? `Unpin ${tool.label}` : `Pin ${tool.label}`}
+                      className={`absolute top-1.5 right-1.5 p-1 rounded-md transition-opacity ${
+                        isFav
+                          ? 'opacity-100 text-amber-400'
+                          : 'opacity-0 group-hover:opacity-100 text-slate-300 hover:text-amber-400'
+                      }`}
+                    >
+                      <Star size={12} className={isFav ? 'fill-amber-400' : ''} />
+                    </button>
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${tool.color} group-hover:scale-105 transition-transform shrink-0`}>
                       <Icon size={20} />
                     </div>
@@ -241,14 +373,14 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
           </div>
 
           {/* Local History Strip: Recently Used Tools & Recent Files */}
-          {(recentTools.length > 0 || recentFiles.length > 0) && (
+          {(uniqueRecentTools.length > 0 || recentFiles.length > 0) && (
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
                 <div className="flex items-center gap-2 text-slate-800 font-extrabold text-lg">
                   <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/50 flex items-center justify-center text-indigo-600">
                     <Clock size={16} />
                   </div>
-                  <h2>Recent History</h2>
+                  <h2>Recently Used</h2>
                 </div>
                 <button
                   type="button"
@@ -283,13 +415,14 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                     </div>
                   </button>
                 ))}
-                {recentTools.slice(0, Math.max(0, 8 - Math.min(4, recentFiles.length))).map((ev, i) => {
-                  const matched = allVisibleTools.find((t) => t.id === ev.toolId);
+                {uniqueRecentTools.slice(0, Math.max(0, 8 - Math.min(4, recentFiles.length))).map((ev, i) => {
+                  const matched = toolLookupById.get(ev.toolId);
                   const TIcon = matched?.icon || FolderClock;
+                  const isFav = favouriteIds.includes(ev.toolId);
                   return (
-                    <button
+                    <div
                       key={`${ev.toolId}-${ev.timestamp}-${i}`}
-                      type="button"
+                      onMouseEnter={() => prefetchTool(ev.toolId)}
                       onClick={() => handleNavigate(ev.sectionId || matched?.sectionId || 'utilities', ev.toolId)}
                       className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200/70 hover:border-primary/30 shadow-2xs text-left transition-all cursor-pointer group"
                     >
@@ -304,7 +437,19 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                           {ev.sectionName || matched?.sectionLabel || 'Recently used'}
                         </div>
                       </div>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFavourite(ev.toolId);
+                        }}
+                        title={isFav ? 'Unpin from Favorites' : 'Pin to Favorites'}
+                        aria-label={isFav ? `Unpin ${ev.toolName || ev.toolId}` : `Pin ${ev.toolName || ev.toolId}`}
+                        className="p-1.5 rounded-lg text-slate-300 hover:text-amber-400 transition-colors shrink-0"
+                      >
+                        <Star size={14} className={isFav ? 'fill-amber-400 text-amber-400' : ''} />
+                      </button>
+                    </div>
                   );
                 })}
               </div>

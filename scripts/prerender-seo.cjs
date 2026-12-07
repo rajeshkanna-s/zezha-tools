@@ -15,6 +15,11 @@ const template = fs.readFileSync(templatePath, 'utf8');
 const metadataPath = path.join(__dirname, '../src/services/toolMetadata.ts');
 const metaContent = fs.readFileSync(metadataPath, 'utf8');
 
+const topSeoGuidesPath = path.join(__dirname, '../src/data/topToolSeoGuides.json');
+const topSeoGuides = fs.existsSync(topSeoGuidesPath)
+  ? JSON.parse(fs.readFileSync(topSeoGuidesPath, 'utf8'))
+  : {};
+
 const extraCatalogPath = path.join(__dirname, '../src/tools/extraToolCatalog.ts');
 const extraMetaMap = new Map();
 if (fs.existsSync(extraCatalogPath)) {
@@ -368,6 +373,16 @@ function renderAppShell(activeSectionId, mainContent) {
 
 let generatedCount = 0;
 
+// Lookup map for canonical tool URLs (used by curated related links in top SEO guides)
+const toolUrlById = new Map();
+for (const section of sections) {
+  for (const t of section.tools) {
+    if (!toolUrlById.has(t.id)) {
+      toolUrlById.set(t.id, t.canonicalUrl || t.url);
+    }
+  }
+}
+
 // 2. Pre-render Individual Tool Pages
 for (const section of sections) {
   for (const tool of section.tools) {
@@ -379,9 +394,40 @@ for (const section of sections) {
     const h1 = meta.title || tool.label;
     const features = meta.features && meta.features.length > 0 ? meta.features : (meta.keywords && meta.keywords.length > 0 ? meta.keywords.slice(0, 6) : ['Free online tool', '100% client-side privacy', 'No sign-up required']);
     const fullUrl = `https://zezhatools.com${tool.canonicalUrl || tool.url}`;
+    const seoGuide = topSeoGuides[tool.id] || null;
 
     // Sibling tools in the same category for internal linking
     const siblingTools = section.tools.filter(t => t.id !== tool.id);
+
+    const seoGuideHtml = seoGuide ? `
+        <section style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin-bottom:24px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+          <h2 style="font-size:17px;font-weight:900;color:#0f172a;margin:0 0 10px 0;">${escapeHtml(seoGuide.heading)}</h2>
+          <p style="font-size:12.5px;color:#065f46;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:10px 12px;margin:0 0 16px 0;">${escapeHtml(seoGuide.privacyHighlight)}</p>
+          <ol style="margin:0 0 18px 0;padding-left:20px;font-size:13px;color:#334155;">
+            ${seoGuide.howToSteps.map(s => `<li style="margin-bottom:8px;"><strong>${escapeHtml(s.title)}:</strong> ${escapeHtml(s.detail)}</li>`).join('')}
+          </ol>
+          <h3 style="font-size:14px;font-weight:800;color:#0f172a;margin:0 0 10px 0;">Frequently Asked Questions</h3>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+            ${seoGuide.faqs.map(f => `
+              <details open style="border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;background:#f8fafc;">
+                <summary style="font-size:13px;font-weight:700;color:#0f172a;cursor:pointer;">${escapeHtml(f.q)}</summary>
+                <p style="font-size:12.5px;color:#475569;margin:6px 0 0 0;line-height:1.5;">${escapeHtml(f.a)}</p>
+              </details>
+            `).join('')}
+          </div>
+          ${seoGuide.relatedTools && seoGuide.relatedTools.length > 0 ? `
+            <div>
+              <h3 style="font-size:13px;font-weight:800;color:#0f172a;margin:0 0 8px 0;">Related Tools</h3>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                ${seoGuide.relatedTools.map(rt => {
+                  const href = toolUrlById.get(rt.id) || `/${section.id}/${rt.id}`;
+                  return `<a href="${href}" style="display:inline-block;padding:6px 12px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;font-size:12px;font-weight:700;color:#3730a3;text-decoration:none;">${escapeHtml(rt.label)}</a>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </section>
+    ` : '';
 
     const toolContent = `
       <div style="max-width:960px;margin:0 auto;">
@@ -399,6 +445,8 @@ for (const section of sections) {
             ${features.map(f => `<li style="margin-bottom:4px;">${escapeHtml(f)}</li>`).join('')}
           </ul>
         </div>
+
+        ${seoGuideHtml}
 
         ${siblingTools.length > 0 ? `
           <div style="margin-bottom:24px;">
@@ -432,8 +480,7 @@ for (const section of sections) {
       .replace(/<meta name="twitter:title" content=".*?" \/>/i, `<meta name="twitter:title" content="${escapeHtml(title)}" />`)
       .replace(/<meta name="twitter:description" content=".*?" \/>/i, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
 
-    const toolSchema = {
-      "@context": "https://schema.org",
+    const webAppNode = {
       "@type": "WebApplication",
       "name": h1,
       "alternateName": `${h1} — ZEZHA Tools`,
@@ -453,9 +500,34 @@ for (const section of sections) {
       "featureList": features
     };
 
+    const toolSchema = seoGuide && seoGuide.faqs && seoGuide.faqs.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@graph": [
+            webAppNode,
+            {
+              "@type": "FAQPage",
+              "mainEntity": seoGuide.faqs.map(f => ({
+                "@type": "Question",
+                "name": f.q,
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": f.a
+                }
+              }))
+            }
+          ]
+        }
+      : {
+          "@context": "https://schema.org",
+          ...webAppNode
+        };
+
+    const safeJsonLd = JSON.stringify(toolSchema, null, 2).replace(/<\//g, '<\\/');
+
     html = html.replace(
       /<script type="application\/ld\+json" id="global-website-schema">[\s\S]*?<\/script>/i,
-      `<script type="application/ld+json" id="tool-structured-data">\n${JSON.stringify(toolSchema, null, 2)}\n</script>`
+      `<script type="application/ld+json" id="tool-structured-data">\n${safeJsonLd}\n</script>`
     );
 
     html = injectRouteShell(html, preRenderContent);

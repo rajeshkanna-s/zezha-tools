@@ -4,7 +4,9 @@ import {
   Scissors, ArrowUp, ArrowDown, Trash2, Image as ImageIcon, Volume2, X
 } from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
+import { ContinueToBar } from '../shared/ContinueToBar';
 import { canvasToBlob, downloadBlob, formatBytes } from '../shared/download';
+import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
 
 export type AudioPreset =
   | 'audio-inspector' | 'audio-waveform' | 'audio-spectrogram' | 'audio-trimmer'
@@ -741,6 +743,32 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
     }
   };
 
+  const handoffAudio = async (targetToolId: string) => {
+    if (!audioBuf) return;
+    stopPlayback();
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const outBuf = await buildProcessedBuffer(audioBuf);
+      const wav = encodeWav(outBuf);
+      const baseName = (files[0]?.name || 'audio').replace(/\.[^.]+$/, '');
+      const outFile = new File([wav], `${baseName}-${preset}.wav`, { type: 'audio/wav' });
+      stageToolHandoff(targetToolId, outFile, cfg.title);
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? `Handoff failed: ${e.message}` : 'Could not prepare audio handoff.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const handoff = consumeToolHandoff(preset);
+    if (handoff?.file) {
+      void loadFiles([handoff.file]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset]);
+
   const exportWaveformPng = async () => {
     if (!waveRef.current) return;
     const blob = await canvasToBlob(waveRef.current, 'image/png');
@@ -1202,6 +1230,16 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
               </span>
             )}
           </div>
+
+          <ContinueToBar
+            label="Continue with audio"
+            targets={[
+              { id: 'normalize-audio', label: 'Normalize Audio', busy: loading, onClick: () => void handoffAudio('normalize-audio') },
+              { id: 'audio-fade', label: 'Fade In / Out', busy: loading, onClick: () => void handoffAudio('audio-fade') },
+              { id: 'audio-converter', label: 'Convert WAV / MP3', busy: loading, onClick: () => void handoffAudio('audio-converter') },
+              { id: 'audio-trimmer', label: 'Audio Trimmer', busy: loading, onClick: () => void handoffAudio('audio-trimmer') },
+            ].filter((t) => t.id !== preset)}
+          />
         </div>
       )}
     </ToolShell>

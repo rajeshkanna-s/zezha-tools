@@ -11,6 +11,7 @@ export type EditorTool =
   | 'shape'
   | 'stamp'
   | 'form-mark'
+  | 'form-field'
   | 'signature'
   | 'image'
   | 'note';
@@ -18,6 +19,7 @@ export type EditorTool =
 export type FontFamilyKey = 'Helvetica' | 'TimesRoman' | 'Courier';
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'arrow';
 export type FormMarkKind = 'check' | 'cross' | 'dot' | 'date';
+export type FormFieldKind = 'text' | 'checkbox' | 'dropdown';
 
 export interface PointPt {
   x: number;
@@ -63,6 +65,7 @@ export interface EditAnnotation {
     | 'shape'
     | 'stamp'
     | 'form-mark'
+    | 'form-field'
     | 'signature'
     | 'image'
     | 'note'
@@ -96,6 +99,14 @@ export interface EditAnnotation {
   // Shapes & form marks
   shapeKind?: ShapeKind;
   formMarkKind?: FormMarkKind;
+
+  // Fillable AcroForm field builder
+  fieldKind?: FormFieldKind;
+  fieldName?: string;
+  fieldDefault?: string;
+  fieldOptions?: string[];
+  fieldChecked?: boolean;
+  fieldMultiline?: boolean;
 
   // Stamp metadata
   stampSubtext?: string;

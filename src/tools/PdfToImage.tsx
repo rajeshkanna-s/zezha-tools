@@ -1,8 +1,9 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
 import * as pdfjsLib from 'pdfjs-dist';
 import JSZip from 'jszip';
 import { Upload, Download, Loader2, Image as ImageIcon, FileText, X, Shield } from 'lucide-react';
+import { consumeToolHandoff } from '@/utils/toolHandoff';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
@@ -33,6 +34,13 @@ export const PdfToImage: React.FC = () => {
       setPageCount(0);
     }
   }, []);
+
+  useEffect(() => {
+    const handoff = consumeToolHandoff('pdf-to-image');
+    if (handoff?.file) {
+      void onDrop([handoff.file]);
+    }
+  }, [onDrop]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
