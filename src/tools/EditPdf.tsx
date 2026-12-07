@@ -1,483 +1,2441 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { PDFDocument, rgb, StandardFonts, degrees } from 'pdf-lib';
-import * as pdfjsLib from 'pdfjs-dist';
 import {
-    Upload, Loader2, FileDown, FileText, X, Type, ImageIcon, PenTool, Stamp,
-    Highlighter, EyeOff, Square, Lock, ChevronLeft, ChevronRight, ZoomIn, ZoomOut,
-    RotateCw, Undo2, Trash2, Download, Plus, Minus, Shield
+  Upload, Loader2, X, Type, Image as ImageIcon, PenTool, Stamp, Highlighter,
+  EyeOff, Square, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, Undo2,
+  Redo2, Trash2, Download, Shield, MousePointer2, FileEdit, Eraser, Pencil,
+  Underline, Strikethrough, Circle, Minus, ArrowUpRight, Check, StickyNote,
+  Search, Layers, FileText, Copy, Eye, Plus, ArrowUp, ArrowDown, Bold, Italic,
+  AlignLeft, AlignCenter, AlignRight, Printer, Maximize, FilePlus2, FormInput,
+  PanelLeftClose, PanelLeftOpen, Sparkles
 } from 'lucide-react';
+import { getPdfJs } from '@/utils/pdfWorker';
+import { downloadBlob, formatBytes } from './shared/download';
+import { SignatureModal } from './pdf-editor/SignatureModal';
+import { detectPdfFormFields, exportEditedPdf } from './pdf-editor/pdfExportEngine';
+import {
+  COLOR_SWATCHES,
+  HIGHLIGHT_SWATCHES,
+  STAMP_PRESETS,
+  makeUid,
+  type DetectedFormField,
+  type DetectedTextBlock,
+  type EditAnnotation,
+  type EditorPage,
+  type EditorTool,
+  type FontFamilyKey,
+  type FormMarkKind,
+  type PointPt,
+  type SearchHit,
+  type ShapeKind,
+} from './pdf-editor/types';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+type ResizeDir = 'move' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
-/* ─── Types ─── */
-type Tool = 'select' | 'text' | 'image' | 'signature' | 'watermark' | 'highlight' | 'redact' | 'shape';
-
-interface EditItem {
-    id: string; type: Tool; page: number;
-    x: number; y: number; w: number; h: number;
-    text?: string; fontSize?: number; fontColor?: string; fontFamily?: string;
-    imgData?: string; opacity?: number; angle?: number; color?: string;
-    shapeType?: 'rect' | 'line' | 'circle';
+interface HistorySnap {
+  pages: EditorPage[];
+  annotations: EditAnnotation[];
 }
 
-const TOOLS: { id: Tool; icon: React.FC<{ size?: number }>; label: string; color: string }[] = [
-    { id: 'text', icon: Type, label: 'Text', color: '#2563eb' },
-    { id: 'image', icon: ImageIcon, label: 'Image', color: '#059669' },
-    { id: 'signature', icon: PenTool, label: 'Sign', color: '#7c3aed' },
-    { id: 'watermark', icon: Stamp, label: 'Watermark', color: '#d97706' },
-    { id: 'highlight', icon: Highlighter, label: 'Highlight', color: '#eab308' },
-    { id: 'redact', icon: EyeOff, label: 'Redact', color: '#dc2626' },
-    { id: 'shape', icon: Square, label: 'Shape', color: '#475569' },
+function rgbToHex(r: number, g: number, b: number): string {
+  return '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+}
+
+function sampleCanvasBgHex(canvas: HTMLCanvasElement | null, xCss: number, yCss: number, wCss: number, hCss: number, dpr: number): string {
+  if (!canvas) return '#ffffff';
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return '#ffffff';
+  const cw = canvas.width;
+  const ch = canvas.height;
+  // Sample 4 points just outside the text block to avoid ink pixels
+  const pts = [
+    [Math.max(0, Math.round((xCss - 2) * dpr)), Math.max(0, Math.round((yCss - 2) * dpr))],
+    [Math.min(cw - 1, Math.round((xCss + wCss + 2) * dpr)), Math.max(0, Math.round((yCss - 2) * dpr))],
+    [Math.max(0, Math.round((xCss - 2) * dpr)), Math.min(ch - 1, Math.round((yCss + hCss + 2) * dpr))],
+    [Math.min(cw - 1, Math.round((xCss + wCss + 2) * dpr)), Math.min(ch - 1, Math.round((yCss + hCss + 2) * dpr))],
+  ];
+  let r = 0, g = 0, b = 0, cnt = 0;
+  for (const [px, py] of pts) {
+    try {
+      const pxData = ctx.getImageData(px, py, 1, 1).data;
+      if (pxData[3] > 200) {
+        r += pxData[0]; g += pxData[1]; b += pxData[2]; cnt++;
+      }
+    } catch { /* ignore */ }
+  }
+  if (cnt === 0) return '#ffffff';
+  return rgbToHex(r / cnt, g / cnt, b / cnt);
+}
+
+function cssFontFamily(f?: FontFamilyKey): string {
+  if (f === 'TimesRoman') return 'Georgia, "Times New Roman", serif';
+  if (f === 'Courier') return '"Courier New", Courier, monospace';
+  return 'Helvetica, Arial, system-ui, sans-serif';
+}
+
+const TOOL_BUTTONS: { id: EditorTool; icon: React.FC<{ size?: number }>; label: string; keyHint: string; group: string }[] = [
+  { id: 'select', icon: MousePointer2, label: 'Select', keyHint: 'V', group: 'core' },
+  { id: 'edit-text', icon: FileEdit, label: 'Edit PDF Text', keyHint: 'E', group: 'core' },
+  { id: 'text', icon: Type, label: 'Add Text', keyHint: 'T', group: 'core' },
+  { id: 'whiteout', icon: Eraser, label: 'Whiteout', keyHint: 'W', group: 'core' },
+  { id: 'draw', icon: Pencil, label: 'Pen / Ink', keyHint: 'P', group: 'markup' },
+  { id: 'highlight', icon: Highlighter, label: 'Highlight', keyHint: 'H', group: 'markup' },
+  { id: 'underline', icon: Underline, label: 'Underline', keyHint: 'U', group: 'markup' },
+  { id: 'strikeout', icon: Strikethrough, label: 'Strikeout', keyHint: 'S', group: 'markup' },
+  { id: 'redact', icon: EyeOff, label: 'Redact', keyHint: 'R', group: 'markup' },
+  { id: 'shape', icon: Square, label: 'Shapes', keyHint: 'O', group: 'insert' },
+  { id: 'stamp', icon: Stamp, label: 'Stamps', keyHint: 'M', group: 'insert' },
+  { id: 'form-mark', icon: Check, label: 'Check / Date', keyHint: 'K', group: 'insert' },
+  { id: 'signature', icon: PenTool, label: 'Signature', keyHint: 'G', group: 'insert' },
+  { id: 'image', icon: ImageIcon, label: 'Image', keyHint: 'I', group: 'insert' },
+  { id: 'note', icon: StickyNote, label: 'Note', keyHint: 'N', group: 'insert' },
 ];
 
-const uid = () => Math.random().toString(36).slice(2, 9);
-
-/* ─── Component ─── */
 export const EditPdf: React.FC = () => {
-    const [file, setFile] = useState<File | null>(null);
-    const [pdfBytes, setPdfBytes] = useState<ArrayBuffer | null>(null);
-    const [pageCount, setPageCount] = useState(0);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [scale, setScale] = useState(1.5);
-    const [activeTool, setActiveTool] = useState<Tool>('select');
-    const [edits, setEdits] = useState<EditItem[]>([]);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [rendering, setRendering] = useState(false);
-    const [exporting, setExporting] = useState(false);
-    const [pageDims, setPageDims] = useState({ w: 0, h: 0 });
+  // Document state
+  const [fileName, setFileName] = useState<string>('');
+  const [hasDoc, setHasDoc] = useState(false);
+  const [sourceBytes, setSourceBytes] = useState<Uint8Array | null>(null);
+  const [pages, setPages] = useState<EditorPage[]>([]);
+  const [activePageIdx, setActivePageIdx] = useState(0);
+  const [scale, setScale] = useState(1.25);
 
-    // Text tool defaults
-    const [fontSize, setFontSize] = useState(14);
-    const [fontColor, setFontColor] = useState('#000000');
-    const [newText, setNewText] = useState('');
+  // Annotations & Undo/Redo history
+  const [annotations, setAnnotations] = useState<EditAnnotation[]>([]);
+  const [history, setHistory] = useState<HistorySnap[]>([]);
+  const [histIdx, setHistIdx] = useState(-1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [inlineEditId, setInlineEditId] = useState<string | null>(null);
 
-    // Watermark
-    const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
-    const [watermarkOpacity, setWatermarkOpacity] = useState(0.15);
+  // Active tool & tool defaults
+  const [activeTool, setActiveTool] = useState<EditorTool>('select');
+  const [fontSize, setFontSize] = useState(14);
+  const [fontFamily, setFontFamily] = useState<FontFamilyKey>('Helvetica');
+  const [bold, setBold] = useState(false);
+  const [italic, setItalic] = useState(false);
+  const [align, setAlign] = useState<'left' | 'center' | 'right'>('left');
+  const [inkColor, setInkColor] = useState('#0f172a');
+  const [fillColor, setFillColor] = useState<string>('transparent');
+  const [strokeWidth, setStrokeWidth] = useState(2.5);
+  const [opacity, setOpacity] = useState(1);
+  const [highlightColor, setHighlightColor] = useState('#fde047');
+  const [whiteoutColor, setWhiteoutColor] = useState('#ffffff');
+  const [redactLabel, setRedactLabel] = useState('');
+  const [shapeKind, setShapeKind] = useState<ShapeKind>('rect');
+  const [stampPresetId, setStampPresetId] = useState<string>('APPROVED');
+  const [customStampText, setCustomStampText] = useState('APPROVED');
+  const [stampIncludeDate, setStampIncludeDate] = useState(true);
+  const [formMarkKind, setFormMarkKind] = useState<FormMarkKind>('check');
 
-    // Shape
-    const [shapeType, setShapeType] = useState<'rect' | 'line' | 'circle'>('rect');
-    const [shapeColor, setShapeColor] = useState('#dc2626');
+  // Detected PDF text blocks (for Edit Text mode) & Form Fields
+  const [detectedText, setDetectedText] = useState<DetectedTextBlock[]>([]);
+  const [formFields, setFormFields] = useState<DetectedFormField[]>([]);
+  const [flattenForms, setFlattenForms] = useState(false);
+  const [includeNotes, setIncludeNotes] = useState(true);
+  const [stripMetadata, setStripMetadata] = useState(false);
 
-    // Signature pad
-    const [showSigPad, setShowSigPad] = useState(false);
-    const sigCanvasRef = useRef<HTMLCanvasElement>(null);
-    const sigDrawing = useRef(false);
+  // Search
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
+  const [searchCursor, setSearchCursor] = useState(0);
 
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const overlayRef = useRef<HTMLDivElement>(null);
-    const imgInputRef = useRef<HTMLInputElement>(null);
+  // UI Panels & Modals
+  const [leftTab, setLeftTab] = useState<'pages' | 'forms' | 'layers'>('pages');
+  const [showLeftPanel, setShowLeftPanel] = useState(true);
+  const [showSigModal, setShowSigModal] = useState(false);
+  const [showWatermarkModal, setShowWatermarkModal] = useState(false);
+  const [wmText, setWmText] = useState('CONFIDENTIAL');
+  const [wmColor, setWmColor] = useState('#64748b');
+  const [wmOpacity, setWmOpacity] = useState(0.18);
+  const [wmAngle, setWmAngle] = useState(35);
+  const [wmSize, setWmSize] = useState(48);
+  const [wmTiled, setWmTiled] = useState(false);
+  const [wmAllPages, setWmAllPages] = useState(true);
 
-    // Dragging state
-    const dragging = useRef<{ id: string; offX: number; offY: number } | null>(null);
-    const drawStart = useRef<{ x: number; y: number } | null>(null);
+  const [rendering, setRendering] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
-    /* ─── File Upload ─── */
-    const onDrop = useCallback(async (files: File[]) => {
-        if (!files[0]) return;
-        setFile(files[0]);
-        const ab = await files[0].arrayBuffer();
-        setPdfBytes(ab);
-        const doc = await pdfjsLib.getDocument({ data: new Uint8Array(ab) }).promise;
-        setPageCount(doc.numPages);
-        setCurrentPage(1);
-        setEdits([]);
-        setSelectedId(null);
-    }, []);
+  // Draft drag-to-create shapes / pen strokes
+  const [draftRect, setDraftRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [draftPen, setDraftPen] = useState<PointPt[] | null>(null);
 
-    const { getRootProps, getInputProps, isDragActive } = useDropzone({
-        onDrop, accept: { 'application/pdf': ['.pdf'] }, maxFiles: 1, maxSize: 50 * 1024 * 1024,
+  // Refs
+  const pdfDocRef = useRef<Awaited<ReturnType<ReturnType<typeof getPdfJs>['getDocument']>['promise']> | null>(null);
+  const pageTextIndexRef = useRef<Map<number, string>>(new Map());
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const stageScrollRef = useRef<HTMLDivElement>(null);
+  const imgInputRef = useRef<HTMLInputElement>(null);
+  const renderTaskRef = useRef<{ cancel: () => void } | null>(null);
+
+  const dragOpRef = useRef<{
+    id: string;
+    dir: ResizeDir;
+    startClientX: number;
+    startClientY: number;
+    init: { x: number; y: number; w: number; h: number; points?: PointPt[] };
+  } | null>(null);
+
+  const drawStartPtRef = useRef<PointPt | null>(null);
+
+  const activePage = pages[activePageIdx] || null;
+  const dispW = activePage
+    ? activePage.extraRotation === 90 || activePage.extraRotation === 270
+      ? activePage.heightPt
+      : activePage.widthPt
+    : 595;
+  const dispH = activePage
+    ? activePage.extraRotation === 90 || activePage.extraRotation === 270
+      ? activePage.widthPt
+      : activePage.heightPt
+    : 842;
+
+  /* ─── History Push / Undo / Redo ─── */
+  const pushHistory = useCallback((nextPages: EditorPage[], nextAnns: EditAnnotation[]) => {
+    setHistory((prev) => {
+      const sliced = prev.slice(0, histIdx + 1);
+      const next = [...sliced, { pages: nextPages, annotations: nextAnns }].slice(-40);
+      setHistIdx(next.length - 1);
+      return next;
     });
+  }, [histIdx]);
 
-    /* ─── Render Current Page ─── */
-    useEffect(() => {
-        if (!pdfBytes || !canvasRef.current) return;
-        let cancelled = false;
-        (async () => {
-            setRendering(true);
-            const doc = await pdfjsLib.getDocument({ data: new Uint8Array(pdfBytes) }).promise;
-            const page = await doc.getPage(currentPage);
-            const vp = page.getViewport({ scale });
-            const canvas = canvasRef.current!;
-            canvas.width = vp.width;
-            canvas.height = vp.height;
-            setPageDims({ w: vp.width, h: vp.height });
-            const ctx = canvas.getContext('2d')!;
-            await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise;
-            if (!cancelled) setRendering(false);
-        })();
-        return () => { cancelled = true; };
-    }, [pdfBytes, currentPage, scale]);
+  const commitAnnotations = useCallback(
+    (updater: (prev: EditAnnotation[]) => EditAnnotation[]) => {
+      setAnnotations((prev) => {
+        const next = updater(prev);
+        pushHistory(pages, next);
+        return next;
+      });
+    },
+    [pages, pushHistory]
+  );
 
-    /* ─── Overlay Click ─── */
-    const handleOverlayClick = (e: React.MouseEvent) => {
-        if (activeTool === 'select') { setSelectedId(null); return; }
-        const rect = overlayRef.current!.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
+  const commitPages = useCallback(
+    (updater: (prev: EditorPage[]) => EditorPage[]) => {
+      setPages((prev) => {
+        const next = updater(prev);
+        pushHistory(next, annotations);
+        return next;
+      });
+    },
+    [annotations, pushHistory]
+  );
 
-        if (activeTool === 'text' && newText) {
-            setEdits(prev => [...prev, { id: uid(), type: 'text', page: currentPage, x, y, w: 200, h: 30, text: newText, fontSize, fontColor }]);
-        } else if (activeTool === 'highlight') {
-            setEdits(prev => [...prev, { id: uid(), type: 'highlight', page: currentPage, x, y, w: 150, h: 22, color: '#ffff00', opacity: 0.4 }]);
-        } else if (activeTool === 'redact') {
-            setEdits(prev => [...prev, { id: uid(), type: 'redact', page: currentPage, x, y, w: 150, h: 22, color: '#000000' }]);
-        } else if (activeTool === 'shape') {
-            setEdits(prev => [...prev, { id: uid(), type: 'shape', page: currentPage, x, y, w: 100, h: 60, shapeType, color: shapeColor }]);
-        } else if (activeTool === 'image') {
-            imgInputRef.current?.click();
+  const canUndo = histIdx > 0;
+  const canRedo = histIdx >= 0 && histIdx < history.length - 1;
+
+  const undo = useCallback(() => {
+    if (!canUndo) return;
+    const idx = histIdx - 1;
+    setHistIdx(idx);
+    setPages(history[idx].pages);
+    setAnnotations(history[idx].annotations);
+    setSelectedId(null);
+    setInlineEditId(null);
+  }, [canUndo, histIdx, history]);
+
+  const redo = useCallback(() => {
+    if (!canRedo) return;
+    const idx = histIdx + 1;
+    setHistIdx(idx);
+    setPages(history[idx].pages);
+    setAnnotations(history[idx].annotations);
+    setSelectedId(null);
+    setInlineEditId(null);
+  }, [canRedo, histIdx, history]);
+
+  /* ─── Load PDF or Create Blank Document ─── */
+  const generateThumbnails = useCallback(async (doc: NonNullable<typeof pdfDocRef.current>, initialPages: EditorPage[]) => {
+    const cap = Math.min(initialPages.length, 48);
+    for (let i = 0; i < cap; i++) {
+      const ep = initialPages[i];
+      if (ep.sourceIndex === null) continue;
+      try {
+        const p = await doc.getPage(ep.sourceIndex + 1);
+        const baseVp = p.getViewport({ scale: 1 });
+        const thumbScale = Math.min(0.28, 120 / baseVp.width);
+        const vp = p.getViewport({ scale: thumbScale });
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.floor(vp.width));
+        cv.height = Math.max(1, Math.floor(vp.height));
+        const ctx = cv.getContext('2d');
+        if (!ctx) continue;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        await p.render({ canvasContext: ctx, viewport: vp, canvas: cv }).promise;
+        const url = cv.toDataURL('image/jpeg', 0.7);
+        setPages((prev) => prev.map((item) => (item.uid === ep.uid ? { ...item, thumbUrl: url } : item)));
+
+        // Index plain text for instant Ctrl+F across all pages
+        const tc = await p.getTextContent();
+        const joined = tc.items.map((it) => ('str' in it ? it.str : '')).join(' ');
+        pageTextIndexRef.current.set(ep.sourceIndex, joined);
+      } catch {
+        // continue gracefully
+      }
+    }
+  }, []);
+
+  const loadPdfFile = useCallback(async (files: File[]) => {
+    const f = files[0];
+    if (!f) return;
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const raw = new Uint8Array(await f.arrayBuffer());
+      const pdfjs = getPdfJs();
+      const doc = await pdfjs.getDocument({ data: raw.slice(0) }).promise;
+      pdfDocRef.current = doc;
+      pageTextIndexRef.current.clear();
+
+      const initialPages: EditorPage[] = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const p = await doc.getPage(i);
+        const vp = p.getViewport({ scale: 1 });
+        initialPages.push({
+          uid: makeUid('pg'),
+          sourceIndex: i - 1,
+          widthPt: vp.width,
+          heightPt: vp.height,
+          extraRotation: 0,
+        });
+      }
+
+      const forms = await detectPdfFormFields(raw);
+      setFileName(f.name);
+      setSourceBytes(raw);
+      setPages(initialPages);
+      setActivePageIdx(0);
+      setAnnotations([]);
+      setFormFields(forms);
+      setHistory([{ pages: initialPages, annotations: [] }]);
+      setHistIdx(0);
+      setSelectedId(null);
+      setInlineEditId(null);
+      setActiveTool('select');
+      setHasDoc(true);
+      if (forms.length > 0) {
+        setStatusMsg(`Detected ${forms.length} fillable PDF form field${forms.length === 1 ? '' : 's'} — open Forms tab`);
+      }
+      void generateThumbnails(doc, initialPages);
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? `Failed to open PDF: ${e.message}` : 'Could not open PDF file.');
+    }
+  }, [generateThumbnails]);
+
+  const createBlankPdf = (size: 'a4' | 'letter') => {
+    const w = size === 'a4' ? 595.28 : 612;
+    const h = size === 'a4' ? 841.89 : 792;
+    const firstPage: EditorPage = {
+      uid: makeUid('pg'),
+      sourceIndex: null,
+      widthPt: w,
+      heightPt: h,
+      extraRotation: 0,
+    };
+    pdfDocRef.current = null;
+    pageTextIndexRef.current.clear();
+    setFileName(`new-document-${size}.pdf`);
+    setSourceBytes(null);
+    setPages([firstPage]);
+    setActivePageIdx(0);
+    setAnnotations([]);
+    setFormFields([]);
+    setDetectedText([]);
+    setHistory([{ pages: [firstPage], annotations: [] }]);
+    setHistIdx(0);
+    setSelectedId(null);
+    setInlineEditId(null);
+    setActiveTool('text');
+    setHasDoc(true);
+    setErrorMsg('');
+    setStatusMsg('Created blank PDF — click anywhere to add text, shapes, stamps, or signatures');
+  };
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop: (fs) => void loadPdfFile(fs),
+    accept: { 'application/pdf': ['.pdf'] },
+    maxFiles: 1,
+    maxSize: 100 * 1024 * 1024,
+  });
+
+  /* ─── Render Active Page + Extract Editable Text Blocks ─── */
+  useEffect(() => {
+    if (!hasDoc || !activePage || !canvasRef.current) return;
+    let cancelled = false;
+
+    if (renderTaskRef.current) {
+      try { renderTaskRef.current.cancel(); } catch { /* ignore */ }
+      renderTaskRef.current = null;
+    }
+
+    (async () => {
+      const canvas = canvasRef.current!;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+      if (activePage.sourceIndex === null || !pdfDocRef.current) {
+        // Render crisp blank paper canvas
+        const cssW = Math.round(dispW * scale);
+        const cssH = Math.round(dispH * scale);
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        canvas.style.width = `${cssW}px`;
+        canvas.style.height = `${cssH}px`;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        setDetectedText([]);
+        return;
+      }
+
+      setRendering(true);
+      try {
+        const doc = pdfDocRef.current;
+        const page = await doc.getPage(activePage.sourceIndex + 1);
+        const totalRot = (page.rotate + activePage.extraRotation) % 360;
+        const cssVp = page.getViewport({ scale, rotation: totalRot });
+        const hiVp = page.getViewport({ scale: scale * dpr, rotation: totalRot });
+
+        if (cancelled) return;
+        canvas.width = Math.floor(hiVp.width);
+        canvas.height = Math.floor(hiVp.height);
+        canvas.style.width = `${Math.floor(cssVp.width)}px`;
+        canvas.style.height = `${Math.floor(cssVp.height)}px`;
+
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const task = page.render({ canvasContext: ctx, viewport: hiVp, canvas });
+        renderTaskRef.current = task;
+        await task.promise;
+        if (cancelled) return;
+
+        // Extract text blocks in unzoomed PDF points (scale: 1) for Edit Existing Text + Search Highlighting
+        const ptVp = page.getViewport({ scale: 1, rotation: totalRot });
+        const tc = await page.getTextContent();
+        const pdfjs = getPdfJs();
+        const blocks: DetectedTextBlock[] = [];
+        const styles = (tc.styles || {}) as Record<string, { fontFamily?: string }>;
+
+        tc.items.forEach((rawItem, idx) => {
+          if (!('str' in rawItem) || !rawItem.str || !rawItem.str.trim()) return;
+          const tx = pdfjs.Util.transform(ptVp.transform, rawItem.transform);
+          const fontH = Math.max(6, Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 12);
+          const x = tx[4];
+          const y = tx[5] - fontH * 0.85;
+          const w = Math.max(12, rawItem.width || rawItem.str.length * fontH * 0.52);
+          const h = Math.max(fontH * 1.15, rawItem.height || fontH * 1.15);
+
+          const rawFont = `${rawItem.fontName || ''} ${styles[rawItem.fontName || '']?.fontFamily || ''}`.toLowerCase();
+          const fam: FontFamilyKey =
+            rawFont.includes('courier') || rawFont.includes('mono')
+              ? 'Courier'
+              : rawFont.includes('times') || rawFont.includes('serif') || rawFont.includes('georgia')
+              ? 'TimesRoman'
+              : 'Helvetica';
+
+          blocks.push({
+            id: `tb-${activePage.uid}-${idx}`,
+            text: rawItem.str,
+            x,
+            y,
+            w,
+            h,
+            fontSize: Math.round(fontH * 10) / 10,
+            fontFamily: fam,
+            bold: rawFont.includes('bold') || rawFont.includes('black') || rawFont.includes('heavy'),
+            italic: rawFont.includes('italic') || rawFont.includes('oblique'),
+          });
+        });
+
+        if (!cancelled) setDetectedText(blocks);
+      } catch (e) {
+        if ((e as { name?: string })?.name !== 'RenderingCancelledException') {
+          console.error(e);
         }
+      } finally {
+        if (!cancelled) setRendering(false);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [hasDoc, activePage, scale, dispW, dispH]);
+
+  /* ─── In-Document Text Search ─── */
+  useEffect(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) {
+      setSearchHits([]);
+      setSearchCursor(0);
+      return;
+    }
+    const hits: SearchHit[] = [];
+    pages.forEach((ep, idx) => {
+      const pageTxt = ep.sourceIndex !== null ? pageTextIndexRef.current.get(ep.sourceIndex) || '' : '';
+      const annTxt = annotations
+        .filter((a) => a.pageUid === ep.uid && a.text)
+        .map((a) => a.text)
+        .join(' ');
+      const full = `${pageTxt} ${annTxt}`;
+      const lower = full.toLowerCase();
+      let count = 0;
+      let pos = lower.indexOf(q);
+      const firstPos = pos;
+      while (pos !== -1) {
+        count++;
+        pos = lower.indexOf(q, pos + q.length);
+      }
+      if (count > 0) {
+        const start = Math.max(0, firstPos - 24);
+        const snippet = full.slice(start, Math.min(full.length, firstPos + q.length + 36)).trim();
+        hits.push({ pageIndex: idx, pageUid: ep.uid, snippet, count });
+      }
+    });
+    setSearchHits(hits);
+    setSearchCursor(0);
+  }, [searchQuery, pages, annotations]);
+
+  const jumpSearch = (dir: 1 | -1) => {
+    if (searchHits.length === 0) return;
+    const next = (searchCursor + dir + searchHits.length) % searchHits.length;
+    setSearchCursor(next);
+    setActivePageIdx(searchHits[next].pageIndex);
+  };
+
+  /* ─── Zoom Helpers ─── */
+  const fitWidth = () => {
+    const box = stageScrollRef.current;
+    if (!box || !dispW) return;
+    const avail = Math.max(320, box.clientWidth - 48);
+    setScale(Math.max(0.4, Math.min(2.8, Math.round((avail / dispW) * 100) / 100)));
+  };
+
+  const fitPage = () => {
+    const box = stageScrollRef.current;
+    if (!box || !dispW || !dispH) return;
+    const sw = (box.clientWidth - 48) / dispW;
+    const sh = (box.clientHeight - 48) / dispH;
+    setScale(Math.max(0.4, Math.min(2.8, Math.round(Math.min(sw, sh) * 100) / 100)));
+  };
+
+  /* ─── Coordinate Conversion (Screen -> PDF Points) ─── */
+  const clientToPdfPt = (clientX: number, clientY: number): PointPt => {
+    const el = overlayRef.current;
+    if (!el) return { x: 0, y: 0 };
+    const r = el.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(dispW, (clientX - r.left) / scale)),
+      y: Math.max(0, Math.min(dispH, (clientY - r.top) / scale)),
     };
+  };
 
-    /* ─── Image Upload ─── */
-    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const f = e.target.files?.[0]; if (!f) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-            setEdits(prev => [...prev, { id: uid(), type: 'image', page: currentPage, x: 50, y: 50, w: 150, h: 100, imgData: reader.result as string }]);
-        };
-        reader.readAsDataURL(f);
-        e.target.value = '';
-    };
-
-    /* ─── Signature Pad ─── */
-    const initSigPad = () => {
-        setShowSigPad(true);
-        setTimeout(() => {
-            const c = sigCanvasRef.current; if (!c) return;
-            c.width = 400; c.height = 150;
-            const ctx = c.getContext('2d')!;
-            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 400, 150);
-            ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.lineCap = 'round';
-        }, 50);
-    };
-
-    const sigMouseDown = (e: React.MouseEvent) => {
-        sigDrawing.current = true;
-        const c = sigCanvasRef.current!; const ctx = c.getContext('2d')!;
-        const r = c.getBoundingClientRect();
-        ctx.beginPath(); ctx.moveTo(e.clientX - r.left, e.clientY - r.top);
-    };
-    const sigMouseMove = (e: React.MouseEvent) => {
-        if (!sigDrawing.current) return;
-        const c = sigCanvasRef.current!; const ctx = c.getContext('2d')!;
-        const r = c.getBoundingClientRect();
-        ctx.lineTo(e.clientX - r.left, e.clientY - r.top); ctx.stroke();
-    };
-    const sigMouseUp = () => { sigDrawing.current = false; };
-    const applySig = () => {
-        const c = sigCanvasRef.current!;
-        const data = c.toDataURL('image/png');
-        setEdits(prev => [...prev, { id: uid(), type: 'signature', page: currentPage, x: 50, y: pageDims.h - 100, w: 180, h: 60, imgData: data }]);
-        setShowSigPad(false);
-    };
-
-    /* ─── Add Watermark to All Pages ─── */
-    const addWatermark = () => {
-        const items: EditItem[] = [];
-        for (let p = 1; p <= pageCount; p++) {
-            items.push({ id: uid(), type: 'watermark', page: p, x: pageDims.w * 0.1, y: pageDims.h * 0.4, w: pageDims.w * 0.8, h: 80, text: watermarkText, opacity: watermarkOpacity, angle: 45, fontSize: 54, fontColor: '#999999' });
-        }
-        setEdits(prev => [...prev, ...items]);
-    };
-
-    /* ─── Drag Edit Items ─── */
-    const startDrag = (e: React.MouseEvent, id: string) => {
-        e.stopPropagation();
-        setSelectedId(id);
-        const item = edits.find(i => i.id === id)!;
-        dragging.current = { id, offX: e.nativeEvent.offsetX, offY: e.nativeEvent.offsetY };
-    };
-
-    const onMouseMove = (e: React.MouseEvent) => {
-        if (!dragging.current) return;
-        const rect = overlayRef.current!.getBoundingClientRect();
-        const x = e.clientX - rect.left - dragging.current.offX;
-        const y = e.clientY - rect.top - dragging.current.offY;
-        setEdits(prev => prev.map(i => i.id === dragging.current!.id ? { ...i, x, y } : i));
-    };
-
-    const onMouseUp = () => { dragging.current = null; };
-
-    /* ─── Delete Selected ─── */
-    const deleteSelected = () => {
-        if (selectedId) { setEdits(prev => prev.filter(i => i.id !== selectedId)); setSelectedId(null); }
-    };
-
-    /* ─── Resize Handle ─── */
-    const startResize = (e: React.MouseEvent, id: string) => {
-        e.stopPropagation();
-        e.preventDefault();
-        const item = edits.find(i => i.id === id)!;
-        const startX = e.clientX; const startY = e.clientY;
-        const startW = item.w; const startH = item.h;
-        const onMove = (me: MouseEvent) => {
-            const dw = me.clientX - startX; const dh = me.clientY - startY;
-            setEdits(prev => prev.map(i => i.id === id ? { ...i, w: Math.max(30, startW + dw), h: Math.max(20, startH + dh) } : i));
-        };
-        const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
-        document.addEventListener('mousemove', onMove);
-        document.addEventListener('mouseup', onUp);
-    };
-
-    /* ─── Export PDF ─── */
-    const exportPdf = async () => {
-        if (!pdfBytes) return;
-        setExporting(true);
-        try {
-            const doc = await PDFDocument.load(pdfBytes);
-            const helvetica = await doc.embedFont(StandardFonts.Helvetica);
-            const helveticaBold = await doc.embedFont(StandardFonts.HelveticaBold);
-
-            for (const edit of edits) {
-                const page = doc.getPages()[edit.page - 1]; if (!page) continue;
-                const { height: pH } = page.getSize();
-                // Convert screen coords to PDF coords
-                const pdfX = edit.x / scale;
-                const pdfY = pH - (edit.y / scale) - (edit.h / scale);
-
-                if (edit.type === 'text' && edit.text) {
-                    const fs = (edit.fontSize || 14);
-                    page.drawText(edit.text, {
-                        x: pdfX, y: pH - (edit.y / scale) - fs,
-                        size: fs,
-                        font: helvetica,
-                        color: hexToRgb(edit.fontColor || '#000000'),
-                    });
-                } else if ((edit.type === 'image' || edit.type === 'signature') && edit.imgData) {
-                    const isPng = edit.imgData.includes('image/png');
-                    const b64 = edit.imgData.split(',')[1];
-                    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-                    const img = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
-                    page.drawImage(img, { x: pdfX, y: pdfY, width: edit.w / scale, height: edit.h / scale });
-                } else if (edit.type === 'watermark' && edit.text) {
-                    page.drawText(edit.text, {
-                        x: pdfX, y: pH - (edit.y / scale),
-                        size: edit.fontSize || 54,
-                        font: helveticaBold,
-                        color: rgb(0.75, 0.75, 0.75),
-                        opacity: edit.opacity || 0.15,
-                        rotate: degrees(edit.angle || 45),
-                    });
-                } else if (edit.type === 'highlight') {
-                    page.drawRectangle({ x: pdfX, y: pdfY, width: edit.w / scale, height: edit.h / scale, color: rgb(1, 1, 0), opacity: edit.opacity || 0.4 });
-                } else if (edit.type === 'redact') {
-                    page.drawRectangle({ x: pdfX, y: pdfY, width: edit.w / scale, height: edit.h / scale, color: rgb(0, 0, 0), opacity: 1 });
-                } else if (edit.type === 'shape') {
-                    const [r, g, b] = hexToRgbArr(edit.color || '#dc2626');
-                    if (edit.shapeType === 'rect') {
-                        page.drawRectangle({ x: pdfX, y: pdfY, width: edit.w / scale, height: edit.h / scale, borderColor: rgb(r, g, b), borderWidth: 2, opacity: 0 });
-                    } else if (edit.shapeType === 'circle') {
-                        const cx = pdfX + (edit.w / scale) / 2; const cy = pdfY + (edit.h / scale) / 2;
-                        page.drawEllipse({ x: cx, y: cy, xScale: (edit.w / scale) / 2, yScale: (edit.h / scale) / 2, borderColor: rgb(r, g, b), borderWidth: 2, opacity: 0 });
-                    } else if (edit.shapeType === 'line') {
-                        page.drawLine({ start: { x: pdfX, y: pdfY }, end: { x: pdfX + edit.w / scale, y: pdfY + edit.h / scale }, thickness: 2, color: rgb(r, g, b) });
-                    }
-                }
-            }
-
-            const outBytes = await doc.save();
-            const blob = new Blob([outBytes.buffer.slice(outBytes.byteOffset, outBytes.byteOffset + outBytes.byteLength) as ArrayBuffer], { type: 'application/pdf' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url; a.download = `edited-${file?.name || 'document.pdf'}`; a.click();
-            URL.revokeObjectURL(url);
-        } catch (err) { console.error(err); alert('Export error: ' + (err as Error).message); }
-        finally { setExporting(false); }
-    };
-
-    const hexToRgb = (hex: string) => { const v = parseInt(hex.replace('#', ''), 16); return rgb((v >> 16) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255); };
-    const hexToRgbArr = (hex: string): [number, number, number] => { const v = parseInt(hex.replace('#', ''), 16); return [(v >> 16) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255]; };
-
-    const pageEdits = edits.filter(e => e.page === currentPage);
-
-    /* ─── No file: Upload screen ─── */
-    if (!file) return (
-        <div className="max-w-4xl mx-auto px-4 pb-12">
-            <div className="flex items-center gap-4 mb-8 mt-2">
-                <div className="w-16 h-16 bg-gradient-to-br from-violet-500 to-purple-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-violet-200 hover:scale-105 transition-transform"><PenTool size={32} /></div>
-                <div><h2 className="text-3xl font-bold text-slate-900 mb-1 tracking-tight">Edit PDF</h2><p className="text-base text-slate-500">Add text, images, signatures, highlights, watermarks and more</p></div>
-            </div>
-            <div {...getRootProps()} className={`relative group border-2 border-dashed rounded-2xl p-16 text-center cursor-pointer transition-all duration-300 ${isDragActive ? 'border-violet-400 bg-violet-50 scale-[1.01]' : 'border-slate-300 hover:border-violet-400 hover:bg-violet-50/30 bg-gradient-to-b from-slate-50 to-white'}`} style={{ outline: 'none' }}>
-                <input {...getInputProps()} />
-                <div className={`mx-auto w-16 h-16 rounded-2xl flex items-center justify-center mb-4 transition-all ${isDragActive ? 'bg-violet-100 text-violet-600 scale-110' : 'bg-slate-100 text-slate-400 group-hover:bg-violet-100 group-hover:text-violet-500'}`}>
-                    <Upload size={28} />
-                </div>
-                <p className="text-sm font-bold text-slate-900 mb-1">Drop a PDF file here</p>
-                <p className="text-xs text-slate-400 mb-3">or click to browse</p>
-                <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">PDF</span>
-                <p className="text-[10px] text-slate-400 mt-2">Max 50 MB</p>
-            </div>
-            <div className="flex items-center justify-center gap-2 mt-6 text-xs text-slate-400">
-                <Shield size={12} />
-                <span>100% Client-Side · Files never leave your browser</span>
-            </div>
-        </div>
+  /* ─── Direct Click to Edit Existing PDF Text ─── */
+  const startEditExistingBlock = (block: DetectedTextBlock, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!activePage) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const sampledBg = sampleCanvasBgHex(
+      canvasRef.current,
+      block.x * scale,
+      block.y * scale,
+      block.w * scale,
+      block.h * scale,
+      dpr
     );
+    const newItem: EditAnnotation = {
+      id: makeUid('txr'),
+      type: 'text-replace',
+      pageUid: activePage.uid,
+      x: block.x,
+      y: block.y,
+      w: Math.max(block.w + 18, 80),
+      h: Math.max(block.h + 4, block.fontSize * 1.45),
+      text: block.text,
+      originalText: block.text,
+      coverColor: sampledBg,
+      fontSize: block.fontSize,
+      fontFamily: block.fontFamily,
+      bold: block.bold,
+      italic: block.italic,
+      align: 'left',
+      color: '#0f172a',
+      opacity: 1,
+    };
+    commitAnnotations((prev) => [...prev, newItem]);
+    setSelectedId(newItem.id);
+    setInlineEditId(newItem.id);
+    setActiveTool('select');
+  };
 
-    /* ─── Editor ─── */
+  /* ─── Stage Pointer Interactions (Create Annotations) ─── */
+  const isDragCreateTool = (t: EditorTool) =>
+    ['whiteout', 'highlight', 'underline', 'strikeout', 'redact', 'shape', 'draw'].includes(t);
+
+  const onOverlayPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePage) return;
+    // Clicking blank canvas clears inline edit & selection
+    setInlineEditId(null);
+
+    if (activeTool === 'select' || activeTool === 'edit-text') {
+      setSelectedId(null);
+      return;
+    }
+    if (activeTool === 'signature') {
+      setShowSigModal(true);
+      return;
+    }
+    if (activeTool === 'image') {
+      imgInputRef.current?.click();
+      return;
+    }
+
+    const pt = clientToPdfPt(e.clientX, e.clientY);
+
+    if (activeTool === 'text') {
+      const item: EditAnnotation = {
+        id: makeUid('txt'),
+        type: 'text',
+        pageUid: activePage.uid,
+        x: pt.x,
+        y: pt.y,
+        w: 190,
+        h: Math.max(28, fontSize * 1.9),
+        text: 'Double-click or type text',
+        fontSize,
+        fontFamily,
+        bold,
+        italic,
+        align,
+        color: inkColor,
+        fillColor,
+        opacity,
+      };
+      commitAnnotations((prev) => [...prev, item]);
+      setSelectedId(item.id);
+      setInlineEditId(item.id);
+      setActiveTool('select');
+      return;
+    }
+
+    if (activeTool === 'stamp') {
+      const presetObj = STAMP_PRESETS.find((s) => s.id === stampPresetId);
+      const label = customStampText.trim() || presetObj?.label || 'APPROVED';
+      const col = presetObj?.color || '#dc2626';
+      const bg = presetObj?.bg || '#fef2f2';
+      const item: EditAnnotation = {
+        id: makeUid('stm'),
+        type: 'stamp',
+        pageUid: activePage.uid,
+        x: Math.max(8, pt.x - 75),
+        y: Math.max(8, pt.y - 24),
+        w: 155,
+        h: stampIncludeDate ? 52 : 40,
+        text: label,
+        stampSubtext: stampIncludeDate ? new Date().toLocaleDateString() : undefined,
+        color: col,
+        fillColor: bg,
+        fontSize: 16,
+        opacity: 0.92,
+      };
+      commitAnnotations((prev) => [...prev, item]);
+      setSelectedId(item.id);
+      setActiveTool('select');
+      return;
+    }
+
+    if (activeTool === 'form-mark') {
+      const isDate = formMarkKind === 'date';
+      const item: EditAnnotation = {
+        id: makeUid('mrk'),
+        type: 'form-mark',
+        pageUid: activePage.uid,
+        x: pt.x - (isDate ? 35 : 9),
+        y: pt.y - 9,
+        w: isDate ? 78 : 18,
+        h: 18,
+        formMarkKind,
+        text: isDate ? new Date().toISOString().slice(0, 10) : undefined,
+        fontSize: 11,
+        color: inkColor,
+        strokeWidth: 2.2,
+      };
+      commitAnnotations((prev) => [...prev, item]);
+      setSelectedId(item.id);
+      return;
+    }
+
+    if (activeTool === 'note') {
+      const item: EditAnnotation = {
+        id: makeUid('not'),
+        type: 'note',
+        pageUid: activePage.uid,
+        x: pt.x,
+        y: pt.y,
+        w: 170,
+        h: 72,
+        text: 'Add your review comment here...',
+        color: '#a16207',
+        fillColor: '#fef9c3',
+      };
+      commitAnnotations((prev) => [...prev, item]);
+      setSelectedId(item.id);
+      setInlineEditId(item.id);
+      setActiveTool('select');
+      return;
+    }
+
+    if (isDragCreateTool(activeTool)) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drawStartPtRef.current = pt;
+      if (activeTool === 'draw') {
+        setDraftPen([pt]);
+      } else {
+        setDraftRect({ x: pt.x, y: pt.y, w: 0, h: 0 });
+      }
+    }
+  };
+
+  const onOverlayPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    // 1) Active move/resize on existing annotation
+    const op = dragOpRef.current;
+    if (op) {
+      const dx = (e.clientX - op.startClientX) / scale;
+      const dy = (e.clientY - op.startClientY) / scale;
+      const { x, y, w, h, points } = op.init;
+
+      setAnnotations((prev) =>
+        prev.map((item) => {
+          if (item.id !== op.id) return item;
+          if (op.dir === 'move') {
+            const nx = Math.max(0, Math.min(dispW - w, x + dx));
+            const ny = Math.max(0, Math.min(dispH - h, y + dy));
+            const actualDx = nx - x;
+            const actualDy = ny - y;
+            return {
+              ...item,
+              x: nx,
+              y: ny,
+              points: points ? points.map((p) => ({ x: p.x + actualDx, y: p.y + actualDy })) : item.points,
+            };
+          }
+          let nx = x, ny = y, nw = w, nh = h;
+          const minS = 10;
+          if (op.dir.includes('e')) nw = Math.max(minS, Math.min(dispW - x, w + dx));
+          if (op.dir.includes('s')) nh = Math.max(minS, Math.min(dispH - y, h + dy));
+          if (op.dir.includes('w')) {
+            const right = x + w;
+            nx = Math.max(0, Math.min(right - minS, x + dx));
+            nw = right - nx;
+          }
+          if (op.dir.includes('n')) {
+            const bot = y + h;
+            ny = Math.max(0, Math.min(bot - minS, y + dy));
+            nh = bot - ny;
+          }
+          return { ...item, x: nx, y: ny, w: nw, h: nh };
+        })
+      );
+      return;
+    }
+
+    // 2) Active drag-to-create
+    if (!drawStartPtRef.current) return;
+    const pt = clientToPdfPt(e.clientX, e.clientY);
+    if (activeTool === 'draw') {
+      setDraftPen((prev) => {
+        if (!prev) return [pt];
+        const last = prev[prev.length - 1];
+        if (Math.hypot(pt.x - last.x, pt.y - last.y) < 1.5) return prev;
+        return [...prev, pt];
+      });
+    } else {
+      const s = drawStartPtRef.current;
+      setDraftRect({
+        x: Math.min(s.x, pt.x),
+        y: Math.min(s.y, pt.y),
+        w: Math.abs(pt.x - s.x),
+        h: Math.abs(pt.y - s.y),
+      });
+    }
+  };
+
+  const onOverlayPointerUp = () => {
+    if (dragOpRef.current) {
+      dragOpRef.current = null;
+      pushHistory(pages, annotations);
+      return;
+    }
+
+    if (!drawStartPtRef.current || !activePage) return;
+    drawStartPtRef.current = null;
+
+    if (activeTool === 'draw' && draftPen && draftPen.length >= 2) {
+      const xs = draftPen.map((p) => p.x);
+      const ys = draftPen.map((p) => p.y);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      const maxX = Math.max(...xs);
+      const maxY = Math.max(...ys);
+      const item: EditAnnotation = {
+        id: makeUid('pen'),
+        type: 'draw',
+        pageUid: activePage.uid,
+        x: minX,
+        y: minY,
+        w: Math.max(6, maxX - minX),
+        h: Math.max(6, maxY - minY),
+        points: draftPen,
+        color: inkColor,
+        strokeWidth,
+        opacity,
+      };
+      commitAnnotations((prev) => [...prev, item]);
+      setSelectedId(item.id);
+      setDraftPen(null);
+      return;
+    }
+    setDraftPen(null);
+
+    if (draftRect) {
+      const w = draftRect.w < 6 ? (activeTool === 'highlight' || activeTool === 'redact' || activeTool === 'whiteout' ? 120 : 90) : draftRect.w;
+      const h = draftRect.h < 6 ? (activeTool === 'underline' || activeTool === 'strikeout' ? 14 : activeTool === 'highlight' || activeTool === 'redact' ? 20 : 56) : draftRect.h;
+
+      let item: EditAnnotation | null = null;
+      if (activeTool === 'whiteout') {
+        item = { id: makeUid('wht'), type: 'whiteout', pageUid: activePage.uid, x: draftRect.x, y: draftRect.y, w, h, fillColor: whiteoutColor, opacity: 1 };
+      } else if (activeTool === 'highlight') {
+        item = { id: makeUid('hlt'), type: 'highlight', pageUid: activePage.uid, x: draftRect.x, y: draftRect.y, w, h, color: highlightColor, opacity: 0.42 };
+      } else if (activeTool === 'underline' || activeTool === 'strikeout') {
+        item = { id: makeUid('mkp'), type: activeTool, pageUid: activePage.uid, x: draftRect.x, y: draftRect.y, w, h, color: activeTool === 'strikeout' ? '#dc2626' : '#2563eb', strokeWidth: 2, opacity: 1 };
+      } else if (activeTool === 'redact') {
+        item = { id: makeUid('red'), type: 'redact', pageUid: activePage.uid, x: draftRect.x, y: draftRect.y, w, h, fillColor: '#000000', text: redactLabel || undefined, opacity: 1 };
+      } else if (activeTool === 'shape') {
+        item = { id: makeUid('shp'), type: 'shape', pageUid: activePage.uid, x: draftRect.x, y: draftRect.y, w, h, shapeKind, color: inkColor, fillColor, strokeWidth, opacity };
+      }
+      if (item) {
+        commitAnnotations((prev) => [...prev, item!]);
+        setSelectedId(item.id);
+      }
+      setDraftRect(null);
+    }
+  };
+
+  /* ─── Start Drag / Resize on Existing Item ─── */
+  const startItemDrag = (e: React.PointerEvent, item: EditAnnotation, dir: ResizeDir) => {
+    e.stopPropagation();
+    setSelectedId(item.id);
+    if (inlineEditId && inlineEditId !== item.id) setInlineEditId(null);
+    overlayRef.current?.setPointerCapture(e.pointerId);
+    dragOpRef.current = {
+      id: item.id,
+      dir,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      init: {
+        x: item.x,
+        y: item.y,
+        w: item.w,
+        h: item.h,
+        points: item.points ? item.points.map((p) => ({ ...p })) : undefined,
+      },
+    };
+  };
+
+  /* ─── Selected Item Updates ─── */
+  const selectedItem = useMemo(() => annotations.find((a) => a.id === selectedId) || null, [annotations, selectedId]);
+
+  const updateSelected = useCallback(
+    (patch: Partial<EditAnnotation>, recordHistory = true) => {
+      if (!selectedId) return;
+      if (recordHistory) {
+        commitAnnotations((prev) => prev.map((a) => (a.id === selectedId ? { ...a, ...patch } : a)));
+      } else {
+        setAnnotations((prev) => prev.map((a) => (a.id === selectedId ? { ...a, ...patch } : a)));
+      }
+    },
+    [selectedId, commitAnnotations]
+  );
+
+  const duplicateSelected = useCallback(() => {
+    if (!selectedItem) return;
+    const copy: EditAnnotation = {
+      ...selectedItem,
+      id: makeUid('dup'),
+      x: Math.min(dispW - selectedItem.w, selectedItem.x + 14),
+      y: Math.min(dispH - selectedItem.h, selectedItem.y + 14),
+      points: selectedItem.points?.map((p) => ({ x: p.x + 14, y: p.y + 14 })),
+    };
+    commitAnnotations((prev) => [...prev, copy]);
+    setSelectedId(copy.id);
+  }, [selectedItem, dispW, dispH, commitAnnotations]);
+
+  const deleteSelected = useCallback(() => {
+    if (!selectedId) return;
+    commitAnnotations((prev) => prev.filter((a) => a.id !== selectedId));
+    setSelectedId(null);
+    setInlineEditId(null);
+  }, [selectedId, commitAnnotations]);
+
+  const reorderLayer = (id: string, dir: 'front' | 'back') => {
+    commitAnnotations((prev) => {
+      const idx = prev.findIndex((a) => a.id === id);
+      if (idx === -1) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      if (dir === 'front') copy.push(item);
+      else copy.unshift(item);
+      return copy;
+    });
+  };
+
+  /* ─── Image & Signature Insertion ─── */
+  const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f || !activePage) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      const img = new Image();
+      img.onload = () => {
+        const w = Math.min(240, Math.max(80, img.naturalWidth * 0.5));
+        const h = Math.max(40, (img.naturalHeight / Math.max(1, img.naturalWidth)) * w);
+        const item: EditAnnotation = {
+          id: makeUid('img'),
+          type: 'image',
+          pageUid: activePage.uid,
+          x: Math.max(20, (dispW - w) / 2),
+          y: Math.max(20, (dispH - h) / 2),
+          w,
+          h,
+          imgData: dataUrl,
+          opacity: 1,
+        };
+        commitAnnotations((prev) => [...prev, item]);
+        setSelectedId(item.id);
+        setActiveTool('select');
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(f);
+    e.target.value = '';
+  };
+
+  const handleApplySignature = (pngDataUrl: string) => {
+    if (!activePage) return;
+    const img = new Image();
+    img.onload = () => {
+      const w = 165;
+      const h = Math.max(36, Math.min(110, (img.naturalHeight / Math.max(1, img.naturalWidth)) * w));
+      const item: EditAnnotation = {
+        id: makeUid('sig'),
+        type: 'signature',
+        pageUid: activePage.uid,
+        x: Math.max(24, (dispW - w) / 2),
+        y: Math.max(24, dispH - h - 90),
+        w,
+        h,
+        imgData: pngDataUrl,
+        opacity: 1,
+      };
+      commitAnnotations((prev) => [...prev, item]);
+      setSelectedId(item.id);
+      setActiveTool('select');
+    };
+    img.src = pngDataUrl;
+    setShowSigModal(false);
+  };
+
+  const applyWatermark = () => {
+    if (!wmText.trim() || pages.length === 0) return;
+    const targets = wmAllPages ? pages : activePage ? [activePage] : [];
+    const created: EditAnnotation[] = targets.map((pg) => ({
+      id: makeUid('wm'),
+      type: 'watermark',
+      pageUid: pg.uid,
+      x: 0,
+      y: 0,
+      w: pg.widthPt,
+      h: pg.heightPt,
+      text: wmText.trim(),
+      fontSize: wmSize,
+      color: wmColor,
+      opacity: wmOpacity,
+      rotation: wmAngle,
+      tiled: wmTiled,
+    }));
+    commitAnnotations((prev) => [...prev.filter((a) => !(a.type === 'watermark' && targets.some((t) => t.uid === a.pageUid))), ...created]);
+    setShowWatermarkModal(false);
+    setStatusMsg(`Applied watermark to ${targets.length} page${targets.length === 1 ? '' : 's'}`);
+  };
+
+  /* ─── Page Management (Add Blank, Rotate, Duplicate, Reorder, Delete) ─── */
+  const addBlankPage = () => {
+    const refPg = activePage || { widthPt: 595.28, heightPt: 841.89 };
+    const newPg: EditorPage = {
+      uid: makeUid('pg'),
+      sourceIndex: null,
+      widthPt: refPg.widthPt,
+      heightPt: refPg.heightPt,
+      extraRotation: 0,
+    };
+    const insertAt = activePageIdx + 1;
+    commitPages((prev) => {
+      const next = [...prev];
+      next.splice(insertAt, 0, newPg);
+      return next;
+    });
+    setActivePageIdx(insertAt);
+  };
+
+  const rotatePage = (idx: number) => {
+    commitPages((prev) =>
+      prev.map((p, i) => (i === idx ? { ...p, extraRotation: ((p.extraRotation + 90) % 360) as 0 | 90 | 180 | 270 } : p))
+    );
+  };
+
+  const duplicatePage = (idx: number) => {
+    const src = pages[idx];
+    if (!src) return;
+    const clone: EditorPage = { ...src, uid: makeUid('pg') };
+    commitPages((prev) => {
+      const next = [...prev];
+      next.splice(idx + 1, 0, clone);
+      return next;
+    });
+    setActivePageIdx(idx + 1);
+  };
+
+  const movePage = (idx: number, delta: -1 | 1) => {
+    const target = idx + delta;
+    if (target < 0 || target >= pages.length) return;
+    commitPages((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(target, 0, moved);
+      return copy;
+    });
+    setActivePageIdx(target);
+  };
+
+  const deletePage = (idx: number) => {
+    if (pages.length <= 1) return;
+    const uidToRemove = pages[idx].uid;
+    const nextPages = pages.filter((_, i) => i !== idx);
+    const nextAnns = annotations.filter((a) => a.pageUid !== uidToRemove);
+    setPages(nextPages);
+    setAnnotations(nextAnns);
+    pushHistory(nextPages, nextAnns);
+    setActivePageIdx(Math.max(0, Math.min(idx, nextPages.length - 1)));
+  };
+
+  /* ─── Keyboard Shortcuts ─── */
+  useEffect(() => {
+    if (!hasDoc) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setShowSearch((v) => !v);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        if (!typing) {
+          e.preventDefault();
+          if (e.shiftKey) redo();
+          else undo();
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        if (!typing) { e.preventDefault(); redo(); }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId && !typing) {
+        e.preventDefault();
+        duplicateSelected();
+        return;
+      }
+      if (e.key === 'Escape') {
+        setInlineEditId(null);
+        setSelectedId(null);
+        setActiveTool('select');
+        return;
+      }
+      if (typing) return;
+
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+        e.preventDefault();
+        deleteSelected();
+        return;
+      }
+      if (selectedItem && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        updateSelected({
+          x: Math.max(0, Math.min(dispW - selectedItem.w, selectedItem.x + dx)),
+          y: Math.max(0, Math.min(dispH - selectedItem.h, selectedItem.y + dy)),
+          points: selectedItem.points?.map((p) => ({ x: p.x + dx, y: p.y + dy })),
+        });
+        return;
+      }
+
+      const keyMap: Record<string, EditorTool> = {
+        v: 'select', e: 'edit-text', t: 'text', w: 'whiteout', p: 'draw',
+        h: 'highlight', u: 'underline', s: 'strikeout', r: 'redact', o: 'shape',
+        m: 'stamp', k: 'form-mark', g: 'signature', i: 'image', n: 'note',
+      };
+      const mapped = keyMap[e.key.toLowerCase()];
+      if (mapped) {
+        setActiveTool(mapped);
+        if (mapped === 'signature') setShowSigModal(true);
+        if (mapped === 'image') imgInputRef.current?.click();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hasDoc, undo, redo, selectedId, selectedItem, duplicateSelected, deleteSelected, updateSelected, dispW, dispH]);
+
+  /* ─── Export & Print PDF ─── */
+  const handleExport = async (mode: 'download' | 'print') => {
+    setExporting(true);
+    setErrorMsg('');
+    try {
+      const bytes = await exportEditedPdf({
+        sourceBytes,
+        pages,
+        annotations,
+        formFields,
+        flattenForms,
+        includeNotes,
+        stripMetadata,
+      });
+      const blob = new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' });
+      if (mode === 'print') {
+        const url = URL.createObjectURL(blob);
+        const w = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!w) downloadBlob(blob, `edited-${fileName || 'document.pdf'}`);
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } else {
+        const base = (fileName || 'document.pdf').replace(/\.pdf$/i, '');
+        downloadBlob(blob, `${base}-edited.pdf`);
+        setStatusMsg(`Exported ${formatBytes(blob.size)} (${pages.length} page${pages.length === 1 ? '' : 's'})`);
+      }
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? `Export failed: ${e.message}` : 'Failed to export PDF.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const pageAnnotations = useMemo(
+    () => (activePage ? annotations.filter((a) => a.pageUid === activePage.uid) : []),
+    [annotations, activePage]
+  );
+
+  /* ─── Welcome / Drop Screen ─── */
+  if (!hasDoc) {
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 72px)', overflow: 'hidden', background: '#f1f5f9' }}>
-            {/* Top Toolbar */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', background: '#fff', borderBottom: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
-                {/* Close */}
-                <button onClick={() => { setFile(null); setPdfBytes(null); setEdits([]); }} style={{ padding: '6px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#f1f5f9', border: 'none', cursor: 'pointer', color: '#64748b', display: 'flex', alignItems: 'center', gap: 4 }}><X size={14} /> Close</button>
-                <div style={{ width: 1, height: 28, background: '#e2e8f0' }} />
+      <div className="max-w-4xl mx-auto px-4 py-6 pb-14 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-violet-200 dark:shadow-none">
+              <FileEdit size={28} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight">Pro PDF Editor</h1>
+                <span className="px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 text-[10px] font-extrabold uppercase">Studio</span>
+              </div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Edit existing PDF text, sign with transparent ink, annotate, redact, fill forms &amp; organize pages — 100% locally
+              </p>
+            </div>
+          </div>
 
-                {/* Tool buttons */}
-                {TOOLS.map(t => (
-                    <button key={t.id} onClick={() => {
-                        setActiveTool(t.id);
-                        if (t.id === 'signature') initSigPad();
-                        if (t.id === 'image') imgInputRef.current?.click();
-                        if (t.id === 'watermark') addWatermark();
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => createBlankPdf('a4')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-violet-50 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs"
+            >
+              <FilePlus2 size={14} className="text-violet-600" /> Blank A4 PDF
+            </button>
+            <button
+              onClick={() => createBlankPdf('letter')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-violet-50 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs"
+            >
+              <FilePlus2 size={14} className="text-indigo-600" /> Blank Letter
+            </button>
+          </div>
+        </div>
+
+        {errorMsg && <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">{errorMsg}</div>}
+
+        <div
+          {...getRootProps()}
+          className={`relative group border-2 border-dashed rounded-3xl p-12 sm:p-16 text-center cursor-pointer transition-all duration-200 ${
+            isDragActive
+              ? 'border-violet-500 bg-violet-50/80 dark:bg-violet-950/30 scale-[1.01]'
+              : 'border-slate-300 dark:border-slate-700 hover:border-violet-400 bg-white dark:bg-slate-900 shadow-sm'
+          }`}
+        >
+          <input {...getInputProps()} />
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
+            <Upload size={30} />
+          </div>
+          <p className="text-base font-extrabold text-slate-900 dark:text-slate-100 mb-1">Drop any PDF file here to open in Pro Editor</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">or click to browse · Supports up to 100 MB · Encrypted/form PDFs supported</p>
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {['Edit Existing Text', 'Transparent Signatures', 'Vector Pen & Arrows', 'Whiteout & Redact', 'Fill AcroForms', 'Page Organizer', 'Ctrl+F Search'].map((tag) => (
+              <span key={tag} className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold">
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
+          <Shield size={13} className="text-emerald-500" />
+          <span>100% Client-Side Processing · Your PDFs never leave your device</span>
+        </div>
+      </div>
+    );
+  }
+
+  /* ─── Full 3-Pane Adobe-Style Studio Workspace ─── */
+  return (
+    <div className="flex flex-col h-[calc(100vh-72px)] bg-slate-100 dark:bg-slate-950 overflow-hidden select-none">
+      {/* Top Command Ribbon */}
+      <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 z-20">
+        <button
+          onClick={() => { setHasDoc(false); setSourceBytes(null); setPages([]); setAnnotations([]); pdfDocRef.current = null; }}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold text-slate-600 dark:text-slate-300"
+          title="Close PDF"
+        >
+          <X size={14} /> Close
+        </button>
+
+        <button
+          onClick={() => setShowLeftPanel((v) => !v)}
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+          title="Toggle Pages / Forms / Layers sidebar"
+        >
+          {showLeftPanel ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+        </button>
+
+        <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate max-w-[160px] hidden sm:inline">
+          {fileName}
+        </span>
+
+        <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1" />
+
+        {/* Undo / Redo */}
+        <button onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-30">
+          <Undo2 size={15} />
+        </button>
+        <button onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-30">
+          <Redo2 size={15} />
+        </button>
+
+        <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1" />
+
+        {/* Search & Watermark */}
+        <button
+          onClick={() => setShowSearch((v) => !v)}
+          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            showSearch ? 'bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+          }`}
+          title="Search text in PDF (Ctrl+F)"
+        >
+          <Search size={14} /> <span className="hidden md:inline">Find</span>
+        </button>
+
+        <button
+          onClick={() => setShowWatermarkModal(true)}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300"
+          title="Add Document Watermark"
+        >
+          <Sparkles size={14} className="text-amber-500" /> <span className="hidden md:inline">Watermark</span>
+        </button>
+
+        <div className="flex-1" />
+
+        {/* Zoom Controls */}
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg px-1.5 py-0.5">
+          <button onClick={() => setScale((s) => Math.max(0.4, Math.round((s - 0.15) * 100) / 100))} className="p-1 text-slate-600 dark:text-slate-300 hover:text-violet-600" title="Zoom Out"><ZoomOut size={14} /></button>
+          <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 min-w-[40px] text-center">{Math.round(scale * 100)}%</span>
+          <button onClick={() => setScale((s) => Math.min(3, Math.round((s + 0.15) * 100) / 100))} className="p-1 text-slate-600 dark:text-slate-300 hover:text-violet-600" title="Zoom In"><ZoomIn size={14} /></button>
+          <button onClick={fitWidth} className="px-1.5 py-0.5 rounded text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700" title="Fit Width">Fit W</button>
+          <button onClick={fitPage} className="p-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 rounded" title="Fit Full Page"><Maximize size={12} /></button>
+        </div>
+
+        <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
+
+        {/* Print & Export */}
+        <button
+          onClick={() => void handleExport('print')}
+          disabled={exporting}
+          className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+          title="Print / Open PDF in new tab"
+        >
+          <Printer size={14} />
+        </button>
+
+        <button
+          onClick={() => void handleExport('download')}
+          disabled={exporting}
+          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 text-white text-xs font-extrabold shadow-md disabled:opacity-50"
+        >
+          {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+          {exporting ? 'Exporting...' : 'Save PDF'}
+        </button>
+      </div>
+
+      {/* Horizontal Tool Ribbon */}
+      <div className="flex items-center gap-1 px-3 py-1.5 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 overflow-x-auto custom-scrollbar">
+        {TOOL_BUTTONS.map((t, i) => {
+          const Icon = t.icon;
+          const prevGroup = i > 0 ? TOOL_BUTTONS[i - 1].group : t.group;
+          const active = activeTool === t.id;
+          return (
+            <React.Fragment key={t.id}>
+              {i > 0 && prevGroup !== t.group && <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />}
+              <button
+                onClick={() => {
+                  setActiveTool(t.id);
+                  if (t.id === 'signature') setShowSigModal(true);
+                  if (t.id === 'image') imgInputRef.current?.click();
+                }}
+                title={`${t.label} (${t.keyHint})`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${
+                  active
+                    ? 'bg-violet-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-900'
+                }`}
+              >
+                <Icon size={14} />
+                <span>{t.label}</span>
+              </button>
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      {/* Search Bar & Status Banners */}
+      {showSearch && (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 text-xs">
+          <Search size={14} className="text-amber-600" />
+          <input
+            autoFocus
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') jumpSearch(e.shiftKey ? -1 : 1); }}
+            placeholder="Find text across all pages..."
+            className="px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs w-64"
+          />
+          {searchQuery && (
+            <span className="font-bold text-amber-800 dark:text-amber-200">
+              {searchHits.length > 0
+                ? `Page ${searchHits[searchCursor]?.pageIndex + 1} (${searchCursor + 1}/${searchHits.length} pages matched)`
+                : 'No matches found'}
+            </span>
+          )}
+          <button onClick={() => jumpSearch(-1)} disabled={searchHits.length === 0} className="px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-amber-200 font-bold disabled:opacity-40">Prev</button>
+          <button onClick={() => jumpSearch(1)} disabled={searchHits.length === 0} className="px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-amber-200 font-bold disabled:opacity-40">Next</button>
+          <button onClick={() => { setShowSearch(false); setSearchQuery(''); }} className="ml-auto text-slate-500 hover:text-slate-800"><X size={14} /></button>
+        </div>
+      )}
+
+      {(errorMsg || statusMsg) && (
+        <div className={`flex items-center justify-between px-4 py-1.5 text-xs font-semibold border-b ${errorMsg ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+          <span>{errorMsg || statusMsg}</span>
+          <button onClick={() => { setErrorMsg(''); setStatusMsg(''); }}><X size={13} /></button>
+        </div>
+      )}
+
+      {/* Main 3-Pane Body */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* LEFT SIDEBAR: Pages / Forms / Layers */}
+        {showLeftPanel && (
+          <div className="w-56 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden hidden md:flex">
+            <div className="grid grid-cols-3 p-1.5 gap-1 border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold">
+              <button onClick={() => setLeftTab('pages')} className={`py-1.5 rounded-lg flex items-center justify-center gap-1 ${leftTab === 'pages' ? 'bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300' : 'text-slate-500'}`}>
+                <FileText size={12} /> Pages
+              </button>
+              <button onClick={() => setLeftTab('forms')} className={`py-1.5 rounded-lg flex items-center justify-center gap-1 ${leftTab === 'forms' ? 'bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300' : 'text-slate-500'}`}>
+                <FormInput size={12} /> Forms{formFields.length > 0 ? ` (${formFields.length})` : ''}
+              </button>
+              <button onClick={() => setLeftTab('layers')} className={`py-1.5 rounded-lg flex items-center justify-center gap-1 ${leftTab === 'layers' ? 'bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300' : 'text-slate-500'}`}>
+                <Layers size={12} /> Edits{annotations.length > 0 ? ` (${annotations.length})` : ''}
+              </button>
+            </div>
+
+            {leftTab === 'pages' && (
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5 custom-scrollbar">
+                <button
+                  onClick={addBlankPage}
+                  className="w-full py-1.5 px-2.5 rounded-xl border border-dashed border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-bold flex items-center justify-center gap-1"
+                >
+                  <Plus size={13} /> Insert Blank Page
+                </button>
+                {pages.map((pg, idx) => {
+                  const isAct = idx === activePageIdx;
+                  const pgEditsCount = annotations.filter((a) => a.pageUid === pg.uid).length;
+                  return (
+                    <div
+                      key={pg.uid}
+                      className={`rounded-xl border-2 p-2 transition-all ${
+                        isAct
+                          ? 'border-violet-500 bg-violet-50/50 dark:bg-violet-950/30'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                      }`}
+                    >
+                      <button
+                        onClick={() => setActivePageIdx(idx)}
+                        className="relative w-full aspect-[3/4] rounded-lg bg-white border border-slate-200 overflow-hidden flex items-center justify-center mb-1.5"
+                      >
+                        {pg.thumbUrl ? (
+                          <img
+                            src={pg.thumbUrl}
+                            alt={`Page ${idx + 1}`}
+                            style={{ transform: `rotate(${pg.extraRotation}deg)` }}
+                            className="max-w-full max-h-full object-contain transition-transform"
+                          />
+                        ) : (
+                          <span className="text-[11px] font-bold text-slate-400">{pg.sourceIndex === null ? 'Blank Page' : `Page ${idx + 1}`}</span>
+                        )}
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-mono font-bold">
+                          {idx + 1}
+                        </span>
+                        {pgEditsCount > 0 && (
+                          <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9px] font-bold">
+                            {pgEditsCount}
+                          </span>
+                        )}
+                      </button>
+                      <div className="flex items-center justify-between text-slate-500">
+                        <button onClick={() => movePage(idx, -1)} disabled={idx === 0} title="Move Up" className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30"><ArrowUp size={11} /></button>
+                        <button onClick={() => rotatePage(idx)} title="Rotate +90°" className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><RotateCw size={11} /></button>
+                        <button onClick={() => duplicatePage(idx)} title="Duplicate Page" className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><Copy size={11} /></button>
+                        <button onClick={() => deletePage(idx)} disabled={pages.length <= 1} title="Delete Page" className="p-1 rounded hover:bg-rose-100 hover:text-rose-600 disabled:opacity-30"><Trash2 size={11} /></button>
+                        <button onClick={() => movePage(idx, 1)} disabled={idx === pages.length - 1} title="Move Down" className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30"><ArrowDown size={11} /></button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {leftTab === 'forms' && (
+              <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar text-xs">
+                {formFields.length === 0 ? (
+                  <p className="text-slate-400 text-[11px] leading-relaxed">
+                    No interactive AcroForm fields detected in this PDF. Use the <strong>Add Text</strong> and <strong>Check / Date</strong> tools to fill flat/scanned forms directly on the page!
+                  </p>
+                ) : (
+                  <>
+                    <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <input type="checkbox" checked={flattenForms} onChange={(e) => setFlattenForms(e.target.checked)} className="accent-violet-600" />
+                      Flatten form fields on export
+                    </label>
+                    {formFields.map((ff, i) => (
+                      <div key={ff.name} className="space-y-1">
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block truncate" title={ff.name}>
+                          {ff.name}
+                        </span>
+                        {ff.kind === 'checkbox' ? (
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(ff.value)}
+                              onChange={(e) => setFormFields((prev) => prev.map((x, idx) => (idx === i ? { ...x, value: e.target.checked } : x)))}
+                              className="accent-violet-600"
+                            />
+                            <span className="text-[11px] text-slate-500">Checked</span>
+                          </label>
+                        ) : (ff.kind === 'dropdown' || ff.kind === 'radio') && ff.options ? (
+                          <select
+                            value={String(ff.value || '')}
+                            onChange={(e) => setFormFields((prev) => prev.map((x, idx) => (idx === i ? { ...x, value: e.target.value } : x)))}
+                            className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs"
+                          >
+                            <option value="">-- Select --</option>
+                            {ff.options.map((opt) => (
+                              <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            value={String(ff.value || '')}
+                            onChange={(e) => setFormFields((prev) => prev.map((x, idx) => (idx === i ? { ...x, value: e.target.value } : x)))}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs"
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+
+            {leftTab === 'layers' && (
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5 custom-scrollbar">
+                {pageAnnotations.length === 0 ? (
+                  <p className="text-[11px] text-slate-400 p-2">No edits on Page {activePageIdx + 1} yet.</p>
+                ) : (
+                  [...pageAnnotations].reverse().map((ann) => (
+                    <div
+                      key={ann.id}
+                      onClick={() => setSelectedId(ann.id)}
+                      className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] cursor-pointer ${
+                        selectedId === ann.id
+                          ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/50 text-violet-800 dark:text-violet-200'
+                          : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <span className="font-bold truncate capitalize">
+                        {ann.type === 'text-replace' ? 'Edited Text' : ann.type}
+                        {ann.text ? `: ${ann.text.slice(0, 14)}` : ''}
+                      </span>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            commitAnnotations((prev) => prev.map((x) => (x.id === ann.id ? { ...x, hidden: !x.hidden } : x)));
+                          }}
+                          className={`p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${ann.hidden ? 'opacity-40' : ''}`}
+                          title={ann.hidden ? 'Show' : 'Hide'}
+                        >
+                          <Eye size={11} />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            commitAnnotations((prev) => prev.filter((x) => x.id !== ann.id));
+                            if (selectedId === ann.id) setSelectedId(null);
+                          }}
+                          className="p-1 rounded hover:bg-rose-100 hover:text-rose-600"
+                          title="Delete"
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* CENTER STAGE: High-DPI PDF Canvas + Interactive Vector/WYSIWYG Overlay */}
+        <div ref={stageScrollRef} className="flex-1 overflow-auto p-6 flex flex-col items-center relative">
+          {activeTool === 'edit-text' && (
+            <div className="mb-3 px-3.5 py-1.5 rounded-full bg-violet-600 text-white text-xs font-bold shadow-md flex items-center gap-2 sticky top-0 z-30">
+              <FileEdit size={13} />
+              Click any highlighted text block directly on the PDF to rewrite it seamlessly ({detectedText.length} blocks detected)
+            </div>
+          )}
+
+          <div
+            className="relative bg-white shadow-2xl rounded-xs shrink-0"
+            style={{ width: Math.floor(dispW * scale), height: Math.floor(dispH * scale) }}
+          >
+            <canvas ref={canvasRef} className="block" />
+
+            {/* Interactive Annotation & Edit Overlay */}
+            <div
+              ref={overlayRef}
+              onPointerDown={onOverlayPointerDown}
+              onPointerMove={onOverlayPointerMove}
+              onPointerUp={onOverlayPointerUp}
+              onPointerCancel={onOverlayPointerUp}
+              className="absolute inset-0 touch-none"
+              style={{ cursor: activeTool === 'select' ? 'default' : activeTool === 'edit-text' ? 'text' : 'crosshair' }}
+            >
+              {/* Search Match Highlights on Canvas */}
+              {searchQuery.trim() &&
+                detectedText
+                  .filter((b) => b.text.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+                  .map((b) => (
+                    <div
+                      key={`sh-${b.id}`}
+                      style={{
+                        left: b.x * scale,
+                        top: b.y * scale,
+                        width: b.w * scale,
+                        height: b.h * scale,
+                      }}
+                      className="absolute bg-amber-300/45 border border-amber-500 rounded-xs pointer-events-none"
+                    />
+                  ))}
+
+              {/* Click-to-Edit Existing PDF Text Targets */}
+              {activeTool === 'edit-text' &&
+                detectedText.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={(e) => startEditExistingBlock(b, e)}
+                    title={`Click to edit: "${b.text}"`}
+                    style={{
+                      left: b.x * scale - 2,
+                      top: b.y * scale - 1,
+                      width: b.w * scale + 4,
+                      height: b.h * scale + 2,
                     }}
-                        style={{ padding: '6px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700, border: `2px solid ${activeTool === t.id ? t.color : 'transparent'}`, background: activeTool === t.id ? t.color + '15' : '#f8fafc', color: activeTool === t.id ? t.color : '#475569', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, transition: 'all 0.15s' }}>
-                        <t.icon size={14} /> {t.label}
-                    </button>
+                    className="absolute border border-dashed border-violet-400/75 hover:border-violet-600 hover:bg-violet-500/15 rounded-xs transition-colors cursor-text"
+                  />
                 ))}
 
-                <div style={{ width: 1, height: 28, background: '#e2e8f0' }} />
+              {/* Placed Annotations */}
+              {pageAnnotations.map((ann) => {
+                if (ann.hidden) return null;
+                const isSel = selectedId === ann.id;
+                const isInline = inlineEditId === ann.id;
 
-                {/* Undo + Delete */}
-                <button onClick={() => setEdits(prev => prev.slice(0, -1))} disabled={edits.length === 0} style={{ padding: '6px', borderRadius: 6, background: '#f1f5f9', border: 'none', cursor: 'pointer', color: '#64748b', opacity: edits.length === 0 ? 0.3 : 1 }}><Undo2 size={16} /></button>
-                <button onClick={deleteSelected} disabled={!selectedId} style={{ padding: '6px', borderRadius: 6, background: selectedId ? '#fef2f2' : '#f1f5f9', border: 'none', cursor: 'pointer', color: selectedId ? '#dc2626' : '#64748b', opacity: selectedId ? 1 : 0.3 }}><Trash2 size={16} /></button>
+                if (ann.type === 'watermark') {
+                  return (
+                    <div
+                      key={ann.id}
+                      onClick={(e) => { e.stopPropagation(); setSelectedId(ann.id); }}
+                      className={`absolute inset-0 pointer-events-none overflow-hidden ${isSel ? 'ring-2 ring-violet-500' : ''}`}
+                    >
+                      {ann.tiled ? (
+                        <div className="grid grid-cols-3 grid-rows-3 w-full h-full">
+                          {Array.from({ length: 9 }).map((_, idx) => (
+                            <div key={idx} className="flex items-center justify-center">
+                              <span
+                                className="font-black whitespace-nowrap"
+                                style={{
+                                  color: ann.color || '#64748b',
+                                  opacity: ann.opacity ?? 0.18,
+                                  fontSize: (ann.fontSize || 48) * 0.62 * scale,
+                                  transform: `rotate(${-(ann.rotation ?? 35)}deg)`,
+                                }}
+                              >
+                                {ann.text}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <span
+                            className="font-black whitespace-nowrap"
+                            style={{
+                              color: ann.color || '#64748b',
+                              opacity: ann.opacity ?? 0.18,
+                              fontSize: (ann.fontSize || 48) * scale,
+                              transform: `rotate(${-(ann.rotation ?? 35)}deg)`,
+                            }}
+                          >
+                            {ann.text}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
 
-                <div style={{ flex: 1 }} />
+                const left = ann.x * scale;
+                const top = ann.y * scale;
+                const width = ann.w * scale;
+                const height = ann.h * scale;
 
-                {/* Zoom */}
-                <button onClick={() => setScale(s => Math.max(0.5, s - 0.25))} style={{ padding: '4px', border: 'none', background: 'none', cursor: 'pointer', color: '#64748b' }}><ZoomOut size={16} /></button>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', minWidth: 40, textAlign: 'center' }}>{Math.round(scale * 100)}%</span>
-                <button onClick={() => setScale(s => Math.min(3, s + 0.25))} style={{ padding: '4px', border: 'none', background: 'none', cursor: 'pointer', color: '#64748b' }}><ZoomIn size={16} /></button>
+                return (
+                  <div
+                    key={ann.id}
+                    onPointerDown={(e) => {
+                      if (isInline) { e.stopPropagation(); return; }
+                      startItemDrag(e, ann, 'move');
+                    }}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      if (['text', 'text-replace', 'stamp', 'note', 'redact'].includes(ann.type)) {
+                        setSelectedId(ann.id);
+                        setInlineEditId(ann.id);
+                      }
+                    }}
+                    style={{
+                      left,
+                      top,
+                      width,
+                      height,
+                      opacity: ann.type === 'highlight' ? 1 : ann.opacity ?? 1,
+                      transform: ann.rotation ? `rotate(${ann.rotation}deg)` : undefined,
+                      mixBlendMode: ann.type === 'highlight' ? 'multiply' : undefined,
+                    }}
+                    className={`absolute group ${isInline ? 'cursor-text' : 'cursor-move'} ${
+                      isSel ? 'ring-2 ring-violet-600 z-20' : 'hover:ring-1 hover:ring-violet-400/70 z-10'
+                    }`}
+                  >
+                    {/* Floating Quick Action Pill when selected */}
+                    {isSel && !isInline && (
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="absolute -top-8 left-0 flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-slate-900 text-white shadow-lg text-[10px] whitespace-nowrap z-30"
+                      >
+                        {['text', 'text-replace', 'stamp', 'note'].includes(ann.type) && (
+                          <button onClick={() => setInlineEditId(ann.id)} className="px-1.5 py-0.5 hover:bg-slate-700 rounded font-bold">Edit</button>
+                        )}
+                        <button onClick={duplicateSelected} title="Duplicate (Ctrl+D)" className="p-1 hover:bg-slate-700 rounded"><Copy size={11} /></button>
+                        <button onClick={() => reorderLayer(ann.id, 'front')} title="Bring to Front" className="p-1 hover:bg-slate-700 rounded"><ArrowUp size={11} /></button>
+                        <button onClick={() => reorderLayer(ann.id, 'back')} title="Send to Back" className="p-1 hover:bg-slate-700 rounded"><ArrowDown size={11} /></button>
+                        <button onClick={deleteSelected} title="Delete (Del)" className="p-1 hover:bg-rose-600 rounded text-rose-300"><Trash2 size={11} /></button>
+                      </div>
+                    )}
 
-                <div style={{ width: 1, height: 28, background: '#e2e8f0' }} />
+                    {/* Render by annotation type */}
+                    {ann.type === 'whiteout' && (
+                      <div className="w-full h-full" style={{ backgroundColor: ann.fillColor || '#ffffff' }} />
+                    )}
 
-                {/* Export */}
-                <button onClick={exportPdf} disabled={exporting} style={{ padding: '6px 14px', borderRadius: 8, fontSize: 12, fontWeight: 800, background: 'linear-gradient(to right, #7c3aed, #6d28d9)', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, opacity: exporting ? 0.6 : 1, boxShadow: '0 4px 12px rgba(124,58,237,0.25)' }}>
-                    {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} {exporting ? 'Exporting...' : 'Download PDF'}
-                </button>
-            </div>
+                    {ann.type === 'redact' && (
+                      <div
+                        className="w-full h-full flex items-center justify-center px-1"
+                        style={{ backgroundColor: ann.fillColor || '#000000' }}
+                      >
+                        {isInline ? (
+                          <input
+                            autoFocus
+                            value={ann.text || ''}
+                            onChange={(e) => updateSelected({ text: e.target.value }, false)}
+                            onBlur={() => { setInlineEditId(null); pushHistory(pages, annotations); }}
+                            placeholder="Label (optional)"
+                            className="w-full bg-transparent text-white text-center font-bold outline-none"
+                            style={{ fontSize: Math.max(9, Math.min(12, ann.h * 0.5)) * scale }}
+                          />
+                        ) : (
+                          ann.text && (
+                            <span className="text-white font-extrabold tracking-wider truncate" style={{ fontSize: Math.max(7, Math.min(12, ann.h * 0.55)) * scale }}>
+                              {ann.text}
+                            </span>
+                          )
+                        )}
+                      </div>
+                    )}
 
-            {/* Properties bar (depends on active tool) */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px', background: '#fafbfc', borderBottom: '1px solid #e2e8f0', fontSize: 11, flexWrap: 'wrap' }}>
-                {activeTool === 'text' && (
-                    <>
-                        <input type="text" value={newText} onChange={e => setNewText(e.target.value)} placeholder="Type text here..." style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 11, width: 200, fontWeight: 600 }} />
-                        <label style={{ fontWeight: 700, color: '#64748b' }}>Size:</label>
-                        <input type="number" value={fontSize} min={6} max={72} onChange={e => setFontSize(parseInt(e.target.value) || 12)} style={{ width: 45, padding: '4px', borderRadius: 4, border: '1px solid #d1d5db', fontSize: 11 }} />
-                        <input type="color" value={fontColor} onChange={e => setFontColor(e.target.value)} style={{ width: 28, height: 24, border: 'none', cursor: 'pointer' }} />
-                        <span style={{ color: '#94a3b8' }}>Click on PDF to place text</span>
-                    </>
-                )}
-                {activeTool === 'highlight' && <span style={{ color: '#92400e', fontWeight: 700 }}>Click on PDF to add highlight region — drag corners to resize</span>}
-                {activeTool === 'redact' && <span style={{ color: '#dc2626', fontWeight: 700 }}>Click on PDF to add black redaction bar — drag corners to resize</span>}
-                {activeTool === 'shape' && (
-                    <>
-                        <label style={{ fontWeight: 700, color: '#64748b' }}>Shape:</label>
-                        {(['rect', 'circle', 'line'] as const).map(s => (
-                            <button key={s} onClick={() => setShapeType(s)} style={{ padding: '3px 8px', borderRadius: 4, fontSize: 10, fontWeight: 700, border: `1px solid ${shapeType === s ? shapeColor : '#d1d5db'}`, background: shapeType === s ? shapeColor + '20' : '#fff', color: shapeType === s ? shapeColor : '#64748b', cursor: 'pointer', textTransform: 'capitalize' }}>{s}</button>
+                    {ann.type === 'highlight' && (
+                      <div className="w-full h-full" style={{ backgroundColor: ann.color || '#fde047', opacity: ann.opacity ?? 0.42 }} />
+                    )}
+
+                    {(ann.type === 'underline' || ann.type === 'strikeout') && (
+                      <div
+                        className="absolute left-0 right-0"
+                        style={{
+                          top: ann.type === 'underline' ? '100%' : '50%',
+                          height: Math.max(1.5, (ann.strokeWidth || 2) * scale),
+                          backgroundColor: ann.color || '#2563eb',
+                        }}
+                      />
+                    )}
+
+                    {(ann.type === 'text' || ann.type === 'text-replace') && (
+                      <div
+                        className="w-full h-full overflow-hidden"
+                        style={{
+                          backgroundColor: ann.type === 'text-replace' ? ann.coverColor || '#ffffff' : ann.fillColor && ann.fillColor !== 'transparent' ? ann.fillColor : undefined,
+                          border: ann.borderColor ? `1px solid ${ann.borderColor}` : undefined,
+                          padding: ann.type === 'text-replace' ? `1px 0` : `${4 * scale}px`,
+                        }}
+                      >
+                        {isInline ? (
+                          <textarea
+                            autoFocus
+                            value={ann.text || ''}
+                            onChange={(e) => updateSelected({ text: e.target.value }, false)}
+                            onBlur={() => { setInlineEditId(null); pushHistory(pages, annotations); }}
+                            className="w-full h-full bg-transparent outline-none resize-none leading-[1.25]"
+                            style={{
+                              fontFamily: cssFontFamily(ann.fontFamily),
+                              fontSize: (ann.fontSize || 14) * scale,
+                              fontWeight: ann.bold ? 700 : 400,
+                              fontStyle: ann.italic ? 'italic' : 'normal',
+                              textAlign: ann.align || 'left',
+                              color: ann.color || '#0f172a',
+                            }}
+                          />
+                        ) : (
+                          <div
+                            className="w-full h-full whitespace-pre-wrap break-words leading-[1.25] pointer-events-none"
+                            style={{
+                              fontFamily: cssFontFamily(ann.fontFamily),
+                              fontSize: (ann.fontSize || 14) * scale,
+                              fontWeight: ann.bold ? 700 : 400,
+                              fontStyle: ann.italic ? 'italic' : 'normal',
+                              textAlign: ann.align || 'left',
+                              color: ann.color || '#0f172a',
+                            }}
+                          >
+                            {ann.text}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {ann.type === 'draw' && ann.points && ann.points.length >= 2 && (
+                      <svg className="w-full h-full overflow-visible pointer-events-none">
+                        <polyline
+                          fill="none"
+                          stroke={ann.color || '#2563eb'}
+                          strokeWidth={(ann.strokeWidth || 2.5) * scale}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          points={ann.points.map((p) => `${(p.x - ann.x) * scale},${(p.y - ann.y) * scale}`).join(' ')}
+                        />
+                      </svg>
+                    )}
+
+                    {ann.type === 'shape' && (
+                      <svg className="w-full h-full overflow-visible pointer-events-none">
+                        {ann.shapeKind === 'ellipse' ? (
+                          <ellipse
+                            cx={width / 2}
+                            cy={height / 2}
+                            rx={Math.max(1, width / 2)}
+                            ry={Math.max(1, height / 2)}
+                            fill={ann.fillColor && ann.fillColor !== 'transparent' ? ann.fillColor : 'none'}
+                            stroke={ann.color || '#dc2626'}
+                            strokeWidth={(ann.strokeWidth || 2) * scale}
+                          />
+                        ) : ann.shapeKind === 'line' || ann.shapeKind === 'arrow' ? (
+                          <>
+                            <line
+                              x1={0}
+                              y1={height}
+                              x2={width}
+                              y2={0}
+                              stroke={ann.color || '#dc2626'}
+                              strokeWidth={(ann.strokeWidth || 2) * scale}
+                              strokeLinecap="round"
+                            />
+                            {ann.shapeKind === 'arrow' && (() => {
+                              const ang = Math.atan2(-height, width);
+                              const hl = Math.max(10, (ann.strokeWidth || 2) * 4.5) * scale;
+                              const x1 = width - hl * Math.cos(ang - Math.PI / 6);
+                              const y1 = 0 - hl * Math.sin(ang - Math.PI / 6);
+                              const x2 = width - hl * Math.cos(ang + Math.PI / 6);
+                              const y2 = 0 - hl * Math.sin(ang + Math.PI / 6);
+                              return (
+                                <polyline
+                                  fill="none"
+                                  stroke={ann.color || '#dc2626'}
+                                  strokeWidth={(ann.strokeWidth || 2) * scale}
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  points={`${x1},${y1} ${width},0 ${x2},${y2}`}
+                                />
+                              );
+                            })()}
+                          </>
+                        ) : (
+                          <rect
+                            x={0}
+                            y={0}
+                            width={width}
+                            height={height}
+                            fill={ann.fillColor && ann.fillColor !== 'transparent' ? ann.fillColor : 'none'}
+                            stroke={ann.color || '#dc2626'}
+                            strokeWidth={(ann.strokeWidth || 2) * scale}
+                          />
+                        )}
+                      </svg>
+                    )}
+
+                    {ann.type === 'stamp' && (
+                      <div
+                        className="w-full h-full flex flex-col items-center justify-center rounded-sm px-1 text-center"
+                        style={{
+                          border: `${2.2 * scale}px solid ${ann.color || '#dc2626'}`,
+                          backgroundColor: ann.fillColor || 'transparent',
+                          color: ann.color || '#dc2626',
+                        }}
+                      >
+                        {isInline ? (
+                          <input
+                            autoFocus
+                            value={ann.text || ''}
+                            onChange={(e) => updateSelected({ text: e.target.value }, false)}
+                            onBlur={() => { setInlineEditId(null); pushHistory(pages, annotations); }}
+                            className="w-full bg-transparent text-center font-black uppercase outline-none"
+                            style={{ fontSize: Math.max(10, Math.min(ann.fontSize || 16, ann.h * 0.48)) * scale }}
+                          />
+                        ) : (
+                          <>
+                            <span className="font-black uppercase tracking-wide leading-none" style={{ fontSize: Math.max(10, Math.min(ann.fontSize || 16, ann.h * 0.48)) * scale }}>
+                              {ann.text || 'APPROVED'}
+                            </span>
+                            {ann.stampSubtext && (
+                              <span className="font-semibold opacity-90 mt-0.5 leading-none" style={{ fontSize: Math.max(7, (ann.fontSize || 16) * 0.45) * scale }}>
+                                {ann.stampSubtext}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {ann.type === 'form-mark' && (
+                      <svg className="w-full h-full pointer-events-none" viewBox="0 0 24 24">
+                        {ann.formMarkKind === 'check' && (
+                          <polyline points="4,13 10,19 21,5" fill="none" stroke={ann.color || '#0f172a'} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" />
+                        )}
+                        {ann.formMarkKind === 'cross' && (
+                          <>
+                            <line x1="5" y1="5" x2="19" y2="19" stroke={ann.color || '#0f172a'} strokeWidth={2.8} strokeLinecap="round" />
+                            <line x1="19" y1="5" x2="5" y2="19" stroke={ann.color || '#0f172a'} strokeWidth={2.8} strokeLinecap="round" />
+                          </>
+                        )}
+                        {ann.formMarkKind === 'dot' && (
+                          <circle cx="12" cy="12" r="7" fill={ann.color || '#0f172a'} />
+                        )}
+                        {ann.formMarkKind === 'date' && (
+                          <text x="0" y="17" fill={ann.color || '#0f172a'} fontSize="14" fontFamily="Helvetica, Arial, sans-serif">
+                            {ann.text}
+                          </text>
+                        )}
+                      </svg>
+                    )}
+
+                    {(ann.type === 'image' || ann.type === 'signature') && ann.imgData && (
+                      <img src={ann.imgData} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
+                    )}
+
+                    {ann.type === 'note' && (
+                      <div className="w-full h-full rounded-md border border-amber-400 bg-amber-100/95 shadow-md p-1.5 flex flex-col">
+                        <span className="text-[9px] font-extrabold text-amber-800 uppercase tracking-wide">Note</span>
+                        {isInline ? (
+                          <textarea
+                            autoFocus
+                            value={ann.text || ''}
+                            onChange={(e) => updateSelected({ text: e.target.value }, false)}
+                            onBlur={() => { setInlineEditId(null); pushHistory(pages, annotations); }}
+                            className="w-full flex-1 bg-transparent text-amber-950 outline-none resize-none"
+                            style={{ fontSize: 10 * scale }}
+                          />
+                        ) : (
+                          <p className="text-amber-950 whitespace-pre-wrap overflow-hidden flex-1" style={{ fontSize: 10 * scale }}>
+                            {ann.text}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 8 Resize Handles */}
+                    {isSel && !isInline && ann.type !== 'draw' && (
+                      <>
+                        {([
+                          { dir: 'nw', cls: '-top-1.5 -left-1.5 cursor-nwse-resize' },
+                          { dir: 'n', cls: '-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize' },
+                          { dir: 'ne', cls: '-top-1.5 -right-1.5 cursor-nesw-resize' },
+                          { dir: 'e', cls: 'top-1/2 -translate-y-1/2 -right-1.5 cursor-ew-resize' },
+                          { dir: 'se', cls: '-bottom-1.5 -right-1.5 cursor-nwse-resize' },
+                          { dir: 's', cls: '-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize' },
+                          { dir: 'sw', cls: '-bottom-1.5 -left-1.5 cursor-nesw-resize' },
+                          { dir: 'w', cls: 'top-1/2 -translate-y-1/2 -left-1.5 cursor-ew-resize' },
+                        ] as const).map((h) => (
+                          <div
+                            key={h.dir}
+                            onPointerDown={(e) => startItemDrag(e, ann, h.dir)}
+                            className={`absolute w-3 h-3 rounded-full bg-white border-2 border-violet-600 shadow-xs ${h.cls}`}
+                          />
                         ))}
-                        <input type="color" value={shapeColor} onChange={e => setShapeColor(e.target.value)} style={{ width: 28, height: 20, border: 'none', cursor: 'pointer' }} />
-                    </>
-                )}
-                {activeTool === 'watermark' && (
-                    <>
-                        <input type="text" value={watermarkText} onChange={e => setWatermarkText(e.target.value)} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 11, width: 160, fontWeight: 600 }} />
-                        <label style={{ fontWeight: 700, color: '#64748b' }}>Opacity:</label>
-                        <input type="range" min={5} max={50} value={watermarkOpacity * 100} onChange={e => setWatermarkOpacity(parseInt(e.target.value) / 100)} style={{ width: 80 }} />
-                        <span style={{ color: '#94a3b8' }}>{Math.round(watermarkOpacity * 100)}% — click Watermark button again to reapply</span>
-                    </>
-                )}
-                {activeTool === 'select' && <span style={{ color: '#94a3b8', fontWeight: 600 }}>Click an element to select — drag to move — use corner handle to resize — press Delete to remove</span>}
-                {(activeTool === 'image') && <span style={{ color: '#94a3b8', fontWeight: 600 }}>Select a PNG or JPG image to place on the page</span>}
-                {(activeTool === 'signature') && <span style={{ color: '#94a3b8', fontWeight: 600 }}>Draw your signature in the pad below</span>}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Live Drag-to-Create Preview */}
+              {draftRect && (
+                <div
+                  style={{
+                    left: draftRect.x * scale,
+                    top: draftRect.y * scale,
+                    width: draftRect.w * scale,
+                    height: draftRect.h * scale,
+                    backgroundColor:
+                      activeTool === 'redact' ? 'rgba(0,0,0,0.85)'
+                        : activeTool === 'whiteout' ? whiteoutColor
+                          : activeTool === 'highlight' ? `${highlightColor}66`
+                            : 'rgba(124,58,237,0.1)',
+                  }}
+                  className="absolute border-2 border-dashed border-violet-600 pointer-events-none"
+                />
+              )}
+
+              {draftPen && draftPen.length >= 2 && (
+                <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                  <polyline
+                    fill="none"
+                    stroke={inkColor}
+                    strokeWidth={strokeWidth * scale}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={draftPen.map((p) => `${p.x * scale},${p.y * scale}`).join(' ')}
+                  />
+                </svg>
+              )}
             </div>
 
-            <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-                {/* Main Canvas Area */}
-                <div style={{ flex: 1, overflow: 'auto', display: 'flex', justifyContent: 'center', padding: 20 }}>
-                    <div style={{ position: 'relative', display: 'inline-block', boxShadow: '0 4px 24px rgba(0,0,0,0.12)', borderRadius: 4, overflow: 'hidden' }}>
-                        <canvas ref={canvasRef} style={{ display: 'block' }} />
-                        {/* Editing overlay */}
-                        <div ref={overlayRef}
-                            onClick={handleOverlayClick}
-                            onMouseMove={onMouseMove}
-                            onMouseUp={onMouseUp}
-                            style={{ position: 'absolute', top: 0, left: 0, width: pageDims.w, height: pageDims.h, cursor: activeTool !== 'select' ? 'crosshair' : 'default' }}>
-                            {pageEdits.map(item => (
-                                <div key={item.id}
-                                    onMouseDown={e => startDrag(e, item.id)}
-                                    style={{
-                                        position: 'absolute', left: item.x, top: item.y, width: item.w, height: item.h,
-                                        border: selectedId === item.id ? '2px solid #2563eb' : '1px dashed rgba(0,0,0,0.2)',
-                                        cursor: 'move', borderRadius: 2,
-                                        background: item.type === 'highlight' ? `rgba(255,255,0,${item.opacity || 0.4})`
-                                            : item.type === 'redact' ? '#000'
-                                                : item.type === 'watermark' ? 'transparent'
-                                                    : 'transparent',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        overflow: 'hidden',
-                                        transform: item.type === 'watermark' ? `rotate(-${item.angle || 45}deg)` : undefined,
-                                    }}>
-                                    {item.type === 'text' && (
-                                        <span style={{ fontSize: item.fontSize, color: item.fontColor, fontWeight: 600, whiteSpace: 'nowrap', pointerEvents: 'none' }}>{item.text}</span>
-                                    )}
-                                    {(item.type === 'image' || item.type === 'signature') && item.imgData && (
-                                        <img src={item.imgData} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} />
-                                    )}
-                                    {item.type === 'watermark' && (
-                                        <span style={{ fontSize: item.fontSize || 54, fontWeight: 900, color: item.fontColor || '#999', opacity: item.opacity || 0.15, whiteSpace: 'nowrap', pointerEvents: 'none' }}>{item.text}</span>
-                                    )}
-                                    {item.type === 'shape' && item.shapeType === 'rect' && (
-                                        <div style={{ width: '100%', height: '100%', border: `2px solid ${item.color}`, borderRadius: 2 }} />
-                                    )}
-                                    {item.type === 'shape' && item.shapeType === 'circle' && (
-                                        <div style={{ width: '100%', height: '100%', border: `2px solid ${item.color}`, borderRadius: '50%' }} />
-                                    )}
-                                    {item.type === 'shape' && item.shapeType === 'line' && (
-                                        <svg style={{ width: '100%', height: '100%', position: 'absolute' }}><line x1="0" y1="100%" x2="100%" y2="0" stroke={item.color} strokeWidth={2} /></svg>
-                                    )}
-                                    {/* Resize handle */}
-                                    {selectedId === item.id && (
-                                        <div onMouseDown={e => startResize(e, item.id)} style={{ position: 'absolute', right: -4, bottom: -4, width: 10, height: 10, background: '#2563eb', borderRadius: 2, cursor: 'se-resize', border: '1px solid #fff' }} />
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                        {rendering && <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Loader2 size={32} className="animate-spin" style={{ color: '#2563eb' }} /></div>}
-                    </div>
-                </div>
-            </div>
-
-            {/* Page Navigation */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '10px', background: 'linear-gradient(to right, #faf5ff, #f5f3ff)', borderTop: '1px solid #e2e8f0' }}>
-                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage <= 1} style={{ padding: '5px 10px', border: '1px solid #d1d5db', borderRadius: 8, background: '#fff', cursor: 'pointer', color: '#475569', opacity: currentPage <= 1 ? 0.4 : 1, transition: 'all 0.15s' }}><ChevronLeft size={16} /></button>
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#334155', background: '#fff', padding: '4px 14px', borderRadius: 8, border: '1px solid #e2e8f0' }}>Page {currentPage} of {pageCount}</span>
-                <button onClick={() => setCurrentPage(p => Math.min(pageCount, p + 1))} disabled={currentPage >= pageCount} style={{ padding: '5px 10px', border: '1px solid #d1d5db', borderRadius: 8, background: '#fff', cursor: 'pointer', color: '#475569', opacity: currentPage >= pageCount ? 0.4 : 1, transition: 'all 0.15s' }}><ChevronRight size={16} /></button>
-            </div>
-
-            {/* Hidden file input for images */}
-            <input ref={imgInputRef} type="file" accept="image/png,image/jpeg,image/jpg" hidden onChange={handleImageUpload} />
-
-            {/* Signature Pad Modal */}
-            {showSigPad && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-                    <div style={{ background: '#fff', borderRadius: 16, padding: 24, width: 460, boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 16, color: '#1e293b' }}>✍️ Draw Your Signature</h3>
-                        <canvas ref={sigCanvasRef} onMouseDown={sigMouseDown} onMouseMove={sigMouseMove} onMouseUp={sigMouseUp} onMouseLeave={sigMouseUp}
-                            style={{ border: '2px solid #e2e8f0', borderRadius: 12, cursor: 'crosshair', display: 'block', width: 400, height: 150, background: '#fafbfc' }} />
-                        <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>
-                            <button onClick={() => {
-                                const c = sigCanvasRef.current!; const ctx = c.getContext('2d')!;
-                                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 400, 150);
-                            }} style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', color: '#64748b' }}>Clear</button>
-                            <button onClick={() => setShowSigPad(false)} style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', color: '#64748b' }}>Cancel</button>
-                            <button onClick={applySig} style={{ padding: '8px 16px', borderRadius: 10, border: 'none', background: 'linear-gradient(to right, #7c3aed, #6d28d9)', color: '#fff', fontSize: 12, fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px rgba(124,58,237,0.3)' }}>Apply Signature</button>
-                        </div>
-                    </div>
-                </div>
+            {rendering && (
+              <div className="absolute inset-0 bg-white/60 flex items-center justify-center pointer-events-none">
+                <Loader2 size={28} className="animate-spin text-violet-600" />
+              </div>
             )}
+          </div>
+
+          {/* Bottom Floating Page Bar */}
+          <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-md text-xs font-bold">
+            <button onClick={() => setActivePageIdx((i) => Math.max(0, i - 1))} disabled={activePageIdx === 0} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30">
+              <ChevronLeft size={16} />
+            </button>
+            <span className="font-mono text-slate-700 dark:text-slate-200 px-1">
+              Page {activePageIdx + 1} / {pages.length}
+            </span>
+            <button onClick={() => setActivePageIdx((i) => Math.min(pages.length - 1, i + 1))} disabled={activePageIdx >= pages.length - 1} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30">
+              <ChevronRight size={16} />
+            </button>
+            <span className="text-[10px] font-mono text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-2">
+              {Math.round(dispW)}×{Math.round(dispH)}pt
+            </span>
+          </div>
         </div>
-    );
+
+        {/* RIGHT INSPECTOR: Contextual Tool & Selection Properties */}
+        <div className="w-64 shrink-0 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 overflow-y-auto p-4 space-y-4 custom-scrollbar hidden lg:block">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+            <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wide">
+              {selectedItem ? `Edit ${selectedItem.type === 'text-replace' ? 'PDF Text' : selectedItem.type}` : `${TOOL_BUTTONS.find((t) => t.id === activeTool)?.label || 'Inspector'}`}
+            </span>
+            {selectedItem && (
+              <button onClick={deleteSelected} className="text-rose-500 hover:text-rose-700" title="Delete selected">
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
+
+          {/* Text / Replaced-Text Properties */}
+          {(activeTool === 'text' || selectedItem?.type === 'text' || selectedItem?.type === 'text-replace') && (
+            <div className="space-y-3">
+              <div>
+                <span className="text-[11px] font-bold text-slate-500 block mb-1">Font Family</span>
+                <select
+                  value={selectedItem?.fontFamily || fontFamily}
+                  onChange={(e) => {
+                    const v = e.target.value as FontFamilyKey;
+                    setFontFamily(v);
+                    if (selectedItem) updateSelected({ fontFamily: v });
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-semibold"
+                >
+                  <option value="Helvetica">Helvetica (Sans)</option>
+                  <option value="TimesRoman">Times Roman (Serif)</option>
+                  <option value="Courier">Courier (Monospace)</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 items-end">
+                <label className="text-[11px] font-bold text-slate-500">
+                  Size (pt)
+                  <input
+                    type="number"
+                    min={6}
+                    max={96}
+                    value={Math.round(selectedItem?.fontSize || fontSize)}
+                    onChange={(e) => {
+                      const v = Math.max(6, Math.min(96, Number(e.target.value) || 12));
+                      setFontSize(v);
+                      if (selectedItem) updateSelected({ fontSize: v });
+                    }}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono"
+                  />
+                </label>
+
+                <div className="flex gap-1">
+                  <button
+                    onClick={() => {
+                      const next = !(selectedItem ? selectedItem.bold : bold);
+                      setBold(next);
+                      if (selectedItem) updateSelected({ bold: next });
+                    }}
+                    className={`flex-1 py-1.5 rounded-lg border flex items-center justify-center ${(selectedItem ? selectedItem.bold : bold) ? 'bg-violet-600 border-violet-600 text-white' : 'border-slate-200 dark:border-slate-700 text-slate-600'}`}
+                    title="Bold"
+                  >
+                    <Bold size={13} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      const next = !(selectedItem ? selectedItem.italic : italic);
+                      setItalic(next);
+                      if (selectedItem) updateSelected({ italic: next });
+                    }}
+                    className={`flex-1 py-1.5 rounded-lg border flex items-center justify-center ${(selectedItem ? selectedItem.italic : italic) ? 'bg-violet-600 border-violet-600 text-white' : 'border-slate-200 dark:border-slate-700 text-slate-600'}`}
+                    title="Italic"
+                  >
+                    <Italic size={13} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  { id: 'left', icon: AlignLeft },
+                  { id: 'center', icon: AlignCenter },
+                  { id: 'right', icon: AlignRight },
+                ] as const).map((a) => {
+                  const I = a.icon;
+                  const cur = selectedItem?.align || align;
+                  return (
+                    <button
+                      key={a.id}
+                      onClick={() => {
+                        setAlign(a.id);
+                        if (selectedItem) updateSelected({ align: a.id });
+                      }}
+                      className={`py-1.5 rounded-lg border flex items-center justify-center ${cur === a.id ? 'bg-violet-50 border-violet-400 text-violet-700' : 'border-slate-200 dark:border-slate-700 text-slate-500'}`}
+                    >
+                      <I size={13} />
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedItem?.type === 'text-replace' && (
+                <div className="space-y-1.5 pt-1">
+                  <span className="text-[11px] font-bold text-slate-500 block">Cover Patch Background</span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={selectedItem.coverColor || '#ffffff'}
+                      onChange={(e) => updateSelected({ coverColor: e.target.value })}
+                      className="w-9 h-7 rounded border border-slate-200 cursor-pointer"
+                    />
+                    <span className="font-mono text-[11px] text-slate-500 uppercase">{selectedItem.coverColor || '#ffffff'}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Shapes Properties */}
+          {(activeTool === 'shape' || selectedItem?.type === 'shape') && (
+            <div className="space-y-3">
+              <span className="text-[11px] font-bold text-slate-500 block">Shape Type</span>
+              <div className="grid grid-cols-4 gap-1">
+                {([
+                  { id: 'rect', icon: Square, l: 'Box' },
+                  { id: 'ellipse', icon: Circle, l: 'Oval' },
+                  { id: 'line', icon: Minus, l: 'Line' },
+                  { id: 'arrow', icon: ArrowUpRight, l: 'Arrow' },
+                ] as const).map((sh) => {
+                  const I = sh.icon;
+                  const cur = selectedItem?.shapeKind || shapeKind;
+                  return (
+                    <button
+                      key={sh.id}
+                      onClick={() => {
+                        setShapeKind(sh.id);
+                        if (selectedItem) updateSelected({ shapeKind: sh.id });
+                      }}
+                      className={`py-2 rounded-lg border flex flex-col items-center gap-0.5 text-[10px] font-bold ${cur === sh.id ? 'bg-violet-600 border-violet-600 text-white' : 'border-slate-200 dark:border-slate-700 text-slate-600'}`}
+                    >
+                      <I size={13} />
+                      {sh.l}
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={(selectedItem ? selectedItem.fillColor : fillColor) !== 'transparent' && Boolean(selectedItem ? selectedItem.fillColor : fillColor)}
+                  onChange={(e) => {
+                    const nextFill = e.target.checked ? '#eef2ff' : 'transparent';
+                    setFillColor(nextFill);
+                    if (selectedItem) updateSelected({ fillColor: nextFill });
+                  }}
+                  className="accent-violet-600"
+                />
+                Fill Shape Interior
+              </label>
+            </div>
+          )}
+
+          {/* Stamp Presets */}
+          {activeTool === 'stamp' && (
+            <div className="space-y-2.5">
+              <span className="text-[11px] font-bold text-slate-500 block">Stamp Presets</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {STAMP_PRESETS.map((st) => (
+                  <button
+                    key={st.id}
+                    onClick={() => { setStampPresetId(st.id); setCustomStampText(st.label); }}
+                    style={{ borderColor: st.color, color: st.color, backgroundColor: stampPresetId === st.id ? st.bg : undefined }}
+                    className={`py-1.5 px-2 rounded-lg border-2 text-[10px] font-black tracking-wide truncate ${stampPresetId === st.id ? 'ring-2 ring-violet-400' : 'opacity-80 hover:opacity-100'}`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={customStampText}
+                onChange={(e) => setCustomStampText(e.target.value)}
+                placeholder="Custom stamp label"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-bold uppercase"
+              />
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input type="checkbox" checked={stampIncludeDate} onChange={(e) => setStampIncludeDate(e.target.checked)} className="accent-violet-600" />
+                Include today&apos;s date below stamp
+              </label>
+            </div>
+          )}
+
+          {/* Form Marks Picker */}
+          {activeTool === 'form-mark' && (
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-slate-500 block">Quick Form Symbol</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {([
+                  { id: 'check', l: '✓ Checkmark' },
+                  { id: 'cross', l: '✗ Cross (X)' },
+                  { id: 'dot', l: '● Radio Dot' },
+                  { id: 'date', l: 'Today Date' },
+                ] as const).map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => setFormMarkKind(m.id)}
+                    className={`py-2 px-2 rounded-lg border text-xs font-bold ${formMarkKind === m.id ? 'bg-violet-600 border-violet-600 text-white' : 'border-slate-200 dark:border-slate-700 text-slate-600'}`}
+                  >
+                    {m.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Highlight Colors */}
+          {(activeTool === 'highlight' || selectedItem?.type === 'highlight') && (
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-slate-500 block">Highlight Color</span>
+              <div className="flex gap-2">
+                {HIGHLIGHT_SWATCHES.map((sw) => (
+                  <button
+                    key={sw.hex}
+                    onClick={() => {
+                      setHighlightColor(sw.hex);
+                      if (selectedItem) updateSelected({ color: sw.hex });
+                    }}
+                    title={sw.name}
+                    className={`w-7 h-7 rounded-full border-2 ${(selectedItem?.color || highlightColor) === sw.hex ? 'border-slate-900 scale-110' : 'border-slate-300'}`}
+                    style={{ backgroundColor: sw.hex }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Whiteout / Redact Options */}
+          {activeTool === 'whiteout' && (
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-slate-500 block">Whiteout Cover Color</span>
+              <div className="flex items-center gap-2">
+                <input type="color" value={whiteoutColor} onChange={(e) => setWhiteoutColor(e.target.value)} className="w-10 h-8 rounded border border-slate-200 cursor-pointer" />
+                <button onClick={() => setWhiteoutColor('#ffffff')} className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold">Pure White</button>
+              </div>
+            </div>
+          )}
+
+          {activeTool === 'redact' && (
+            <label className="text-[11px] font-bold text-slate-500 block">
+              Optional Redaction Label
+              <input
+                type="text"
+                value={redactLabel}
+                onChange={(e) => setRedactLabel(e.target.value)}
+                placeholder="e.g. REDACTED"
+                className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs"
+              />
+            </label>
+          )}
+
+          {/* Universal Color Swatches + Stroke + Opacity */}
+          {!['highlight', 'whiteout', 'redact', 'stamp'].includes(activeTool) && (
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-slate-500 block">Color</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {COLOR_SWATCHES.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => {
+                      setInkColor(c);
+                      if (selectedItem) updateSelected({ color: c });
+                    }}
+                    className={`w-6 h-6 rounded-full border-2 ${(selectedItem?.color || inkColor) === c ? 'border-violet-500 scale-110' : 'border-slate-300'}`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+                <input
+                  type="color"
+                  value={selectedItem?.color || inkColor}
+                  onChange={(e) => {
+                    setInkColor(e.target.value);
+                    if (selectedItem) updateSelected({ color: e.target.value });
+                  }}
+                  className="w-6 h-6 rounded cursor-pointer border border-slate-300"
+                />
+              </div>
+            </div>
+          )}
+
+          {(activeTool === 'draw' || activeTool === 'shape' || selectedItem?.type === 'draw' || selectedItem?.type === 'shape') && (
+            <div>
+              <div className="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
+                <span>Stroke Width</span>
+                <span className="font-mono">{selectedItem?.strokeWidth || strokeWidth}pt</span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={14}
+                step={0.5}
+                value={selectedItem?.strokeWidth || strokeWidth}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setStrokeWidth(v);
+                  if (selectedItem) updateSelected({ strokeWidth: v });
+                }}
+                className="w-full accent-violet-600"
+              />
+            </div>
+          )}
+
+          <div>
+            <div className="flex justify-between text-[11px] font-bold text-slate-500 mb-1">
+              <span>Opacity</span>
+              <span className="font-mono">{Math.round((selectedItem?.opacity ?? opacity) * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0.1}
+              max={1}
+              step={0.05}
+              value={selectedItem?.opacity ?? opacity}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setOpacity(v);
+                if (selectedItem) updateSelected({ opacity: v });
+              }}
+              className="w-full accent-violet-600"
+            />
+          </div>
+
+          {selectedItem && (
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <div className="flex justify-between text-[11px] font-bold text-slate-500">
+                <span>Rotation</span>
+                <span className="font-mono">{selectedItem.rotation || 0}°</span>
+              </div>
+              <input
+                type="range"
+                min={-180}
+                max={180}
+                value={selectedItem.rotation || 0}
+                onChange={(e) => updateSelected({ rotation: Number(e.target.value) })}
+                className="w-full accent-violet-600"
+              />
+              <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-500">
+                <div>X: {Math.round(selectedItem.x)}pt</div>
+                <div>Y: {Math.round(selectedItem.y)}pt</div>
+                <div>W: {Math.round(selectedItem.w)}pt</div>
+                <div>H: {Math.round(selectedItem.h)}pt</div>
+              </div>
+            </div>
+          )}
+
+          {/* Export Privacy & Output Settings */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 uppercase block">Export Settings</span>
+            <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" checked={includeNotes} onChange={(e) => setIncludeNotes(e.target.checked)} className="accent-violet-600" />
+              Print sticky notes onto PDF
+            </label>
+            <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" checked={flattenForms} onChange={(e) => setFlattenForms(e.target.checked)} className="accent-violet-600" />
+              Flatten AcroForm fields
+            </label>
+            <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" checked={stripMetadata} onChange={(e) => setStripMetadata(e.target.checked)} className="accent-violet-600" />
+              Strip PDF author metadata
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Hidden Image File Picker */}
+      <input ref={imgInputRef} type="file" accept="image/*" hidden onChange={handleImageFile} />
+
+      {/* Pro Signature Studio Modal */}
+      {showSigModal && (
+        <SignatureModal onApply={handleApplySignature} onClose={() => setShowSigModal(false)} />
+      )}
+
+      {/* Document Watermark Modal */}
+      {showWatermarkModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">Document Watermark</h3>
+              <button onClick={() => setShowWatermarkModal(false)} className="text-slate-400 hover:text-slate-700"><X size={16} /></button>
+            </div>
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 block">
+              Watermark Text
+              <input type="text" value={wmText} onChange={(e) => setWmText(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-bold" />
+            </label>
+            <div className="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+              <button onClick={() => setWmTiled(false)} className={`py-1.5 rounded-lg ${!wmTiled ? 'bg-white dark:bg-slate-900 text-violet-700 shadow-xs' : 'text-slate-500'}`}>Center Single</button>
+              <button onClick={() => setWmTiled(true)} className={`py-1.5 rounded-lg ${wmTiled ? 'bg-white dark:bg-slate-900 text-violet-700 shadow-xs' : 'text-slate-500'}`}>3×3 Tiled Grid</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1"><span>Opacity</span><span>{Math.round(wmOpacity * 100)}%</span></div>
+                <input type="range" min={0.05} max={0.8} step={0.05} value={wmOpacity} onChange={(e) => setWmOpacity(Number(e.target.value))} className="w-full accent-violet-600" />
+              </div>
+              <div>
+                <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1"><span>Angle</span><span>{wmAngle}°</span></div>
+                <input type="range" min={-90} max={90} value={wmAngle} onChange={(e) => setWmAngle(Number(e.target.value))} className="w-full accent-violet-600" />
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <label className="flex-1 text-xs font-semibold text-slate-600">
+                Font Size ({wmSize}pt)
+                <input type="range" min={18} max={88} value={wmSize} onChange={(e) => setWmSize(Number(e.target.value))} className="mt-1 w-full accent-violet-600" />
+              </label>
+              <input type="color" value={wmColor} onChange={(e) => setWmColor(e.target.value)} className="w-10 h-9 rounded-lg border border-slate-200 cursor-pointer" />
+            </div>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" checked={wmAllPages} onChange={(e) => setWmAllPages(e.target.checked)} className="accent-violet-600" />
+              Apply to all {pages.length} page{pages.length === 1 ? '' : 's'}
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={() => setShowWatermarkModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
+              <button onClick={applyWatermark} className="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold shadow-md">Apply Watermark</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 };
