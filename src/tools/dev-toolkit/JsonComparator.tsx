@@ -75,7 +75,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function formatPath(segments: PathSegment[]): string {
     if (segments.length === 0) return '$';
-    return segments.reduce((path, segment) => {
+    return segments.reduce<string>((path, segment) => {
         if (typeof segment === 'number') return `${path}[${segment}]`;
         if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(segment)) return `${path}.${segment}`;
         return `${path}[${JSON.stringify(segment)}]`;

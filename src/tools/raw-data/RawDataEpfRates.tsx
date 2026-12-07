@@ -16,9 +16,7 @@ export const RawDataEpfRates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof epfInterestRatesData[0]) => [r.sNo, r.financialYear, r.epfRate + '%', r.employeeShare + '%', r.employerEpfShare + '%', r.epsContribution + '%', '₹' + r.wageLimit.toLocaleString('en-IN'), r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, 'Financial Year': r.financialYear, 'EPF Rate %': r.epfRate, 'Employee %': r.employeeShare, 'Employer EPF %': r.employerEpfShare, 'EPS %': r.epsContribution, 'Wage Limit': r.wageLimit, Remarks: r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'EPF Rates'); XLSX.writeFile(wb, 'EPF_Interest_Rates.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, 'Financial Year': r.financialYear, 'EPF Rate %': r.epfRate, 'Employee %': r.employeeShare, 'Employer EPF %': r.employerEpfShare, 'EPS %': r.epsContribution, 'Wage Limit': r.wageLimit, Remarks: r.remarks })), 'EPF Rates', 'EPF_Interest_Rates.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('EPF Interest Rates — Historical', 14, 18);

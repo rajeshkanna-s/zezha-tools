@@ -19,9 +19,7 @@ export const RawDataLeaveRules: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof leaveRulesData[0]) => [r.sNo, r.leaveType, r.entitlement, r.applicableLaw, r.carryForward, r.encashment, r.category, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, 'Leave Type': r.leaveType, Entitlement: r.entitlement, Law: r.applicableLaw, 'Carry Forward': r.carryForward, Encashment: r.encashment, Category: r.category, Remarks: r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Leave Rules'); XLSX.writeFile(wb, 'Leave_Entitlement_Rules.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, 'Leave Type': r.leaveType, Entitlement: r.entitlement, Law: r.applicableLaw, 'Carry Forward': r.carryForward, Encashment: r.encashment, Category: r.category, Remarks: r.remarks })), 'Leave Rules', 'Leave_Entitlement_Rules.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Leave Entitlement Rules — India', 14, 18);

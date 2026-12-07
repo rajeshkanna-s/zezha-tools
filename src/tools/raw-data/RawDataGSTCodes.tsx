@@ -21,9 +21,7 @@ export const RawDataGSTCodes: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'State Code': r.stateCode, 'State Name': r.stateName, 'TIN': r.tin, 'GSTIN Prefix': r.gstinPrefix, 'Zone': r.zone })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'GST Codes'); XLSX.writeFile(wb, 'GST_State_Codes.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ 'S.No': r.sNo, 'State Code': r.stateCode, 'State Name': r.stateName, 'TIN': r.tin, 'GSTIN Prefix': r.gstinPrefix, 'Zone': r.zone })), 'GST Codes', 'GST_State_Codes.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF(); doc.setFontSize(16); doc.text('GST State Codes', 14, 20);

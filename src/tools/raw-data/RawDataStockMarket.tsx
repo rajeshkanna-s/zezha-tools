@@ -25,9 +25,7 @@ export const RawDataStockMarket: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'Company': r.company, 'Symbol': r.symbol, 'Index': r.index, 'Sector': r.sector, 'Market Cap': r.marketCap, 'Weight': r.weight })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Stocks'); XLSX.writeFile(wb, 'Indian_Stock_Market.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ 'S.No': r.sNo, 'Company': r.company, 'Symbol': r.symbol, 'Index': r.index, 'Sector': r.sector, 'Market Cap': r.marketCap, 'Weight': r.weight })), 'Stocks', 'Indian_Stock_Market.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(16); doc.text('Indian Stock Market Indices', 14, 20);

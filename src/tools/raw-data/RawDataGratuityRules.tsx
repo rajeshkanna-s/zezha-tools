@@ -19,9 +19,7 @@ export const RawDataGratuityRules: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof gratuityRulesData[0]) => [r.sNo, r.category, r.parameter, r.value, r.section, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, Category: r.category, Parameter: r.parameter, 'Value / Rule': r.value, Section: r.section, Remarks: r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Gratuity'); XLSX.writeFile(wb, 'Gratuity_Rules.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, Category: r.category, Parameter: r.parameter, 'Value / Rule': r.value, Section: r.section, Remarks: r.remarks })), 'Gratuity', 'Gratuity_Rules.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Gratuity Rules & Tax Limits — India', 14, 18);

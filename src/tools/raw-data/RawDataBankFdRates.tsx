@@ -19,9 +19,7 @@ export const RawDataBankFdRates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof bankFdRatesData[0]) => [r.sNo, r.bankName, r.bankType, r.tenure91to180days || '-', r.tenure181daysTo1yr || '-', r.tenure1yr, r.tenure1to2yr, r.tenure2to3yr, r.tenure3to5yr, r.tenure5to10yr, '+' + r.seniorCitizenExtra + '%', r.taxSaverFD];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, Bank: r.bankName, Type: r.bankType, '91-180d': r.tenure91to180days, '181d-1yr': r.tenure181daysTo1yr, '1yr': r.tenure1yr, '1-2yr': r.tenure1to2yr, '2-3yr': r.tenure2to3yr, '3-5yr': r.tenure3to5yr, '5yr+': r.tenure5to10yr, 'Sr Citizen Extra': r.seniorCitizenExtra, 'Tax Saver 5yr': r.taxSaverFD, Remarks: r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'FD Rates'); XLSX.writeFile(wb, 'Bank_FD_Rates.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, Bank: r.bankName, Type: r.bankType, '91-180d': r.tenure91to180days, '181d-1yr': r.tenure181daysTo1yr, '1yr': r.tenure1yr, '1-2yr': r.tenure1to2yr, '2-3yr': r.tenure2to3yr, '3-5yr': r.tenure3to5yr, '5yr+': r.tenure5to10yr, 'Sr Citizen Extra': r.seniorCitizenExtra, 'Tax Saver 5yr': r.taxSaverFD, Remarks: r.remarks })), 'FD Rates', 'Bank_FD_Rates.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Bank FD Interest Rates — Comparison', 14, 18);

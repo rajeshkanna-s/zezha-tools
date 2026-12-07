@@ -20,14 +20,14 @@ const CFG: Record<VideoMediaPreset, { title: string; subtitle: string }> = {
   'video-to-gif': { title: 'Video to GIF Converter', subtitle: 'Trim exact start/end on filmstrip timeline and convert into smooth GIFs in a Web Worker' },
   'gif-maker-media': { title: 'Images to GIF Maker', subtitle: 'Combine multiple images or a trimmed video clip into an animated GIF locally' },
   'gif-frames': { title: 'GIF Frame Extractor', subtitle: 'Split animated GIF frames into individual PNGs and download individually or as ZIP' },
-  'video-trim': { title: 'Video Trimmer', subtitle: 'Drag on the filmstrip timeline to trim start/end, preview with audio & export WebM' },
-  'video-crop': { title: 'Crop Video', subtitle: 'Drag visual crop handles directly over the video preview and export cropped WebM' },
-  'video-compress': { title: 'Compress Video', subtitle: 'Trim & re-encode video at lower bitrate and resolution with real-time size comparison' },
+  'video-trim': { title: 'Video Trimmer', subtitle: 'Drag on the filmstrip timeline to trim start/end, preview with audio & export fast MP4 or WebM' },
+  'video-crop': { title: 'Crop Video', subtitle: 'Drag visual crop handles directly over the video preview and export MP4 or WebM' },
+  'video-compress': { title: 'Compress Video', subtitle: 'Trim & re-encode video at lower bitrate and resolution to MP4/WebM with live size comparison' },
   'video-resize': { title: 'Resize Video', subtitle: 'Scale video dimensions to 1080p, 720p, 480p, or custom width while preserving audio' },
-  'mute-video': { title: 'Mute Video', subtitle: 'Strip all audio tracks cleanly and export silent WebM video' },
+  'mute-video': { title: 'Mute Video', subtitle: 'Strip all audio tracks cleanly and export silent MP4 or WebM video' },
   'video-rotate': { title: 'Rotate Video', subtitle: 'Rotate video clips by 90°, 180°, or 270° with live preview & audio preservation' },
-  'video-speed': { title: 'Video Speed Changer', subtitle: 'Adjust video playback speed (0.25× to 3×) with instant preview & export' },
-  'video-converter': { title: 'Video to WebM Converter', subtitle: 'Transcode browser-playable videos into clean VP9/VP8 WebM locally' },
+  'video-speed': { title: 'Video Speed Changer', subtitle: 'Adjust video playback speed (0.25× to 3×) with instant preview & MP4/WebM export' },
+  'video-converter': { title: 'Video Converter (MP4 / WebM)', subtitle: 'Convert browser-playable videos locally between MP4 (H.264) and WebM (VP9)' },
   'screen-recorder': { title: 'Screen Recorder', subtitle: 'Record screen or tab + mic audio with live timer, Pause/Resume & instant download' },
   'webcam-recorder': { title: 'Webcam Recorder', subtitle: 'Record webcam video + audio with live VU audio meter & instant preview' },
   'voice-recorder': { title: 'Voice & Audio Recorder', subtitle: 'Record microphone voice notes with live animated waveform meter & instant playback' },
@@ -43,6 +43,43 @@ function fmtTime(sec: number): string {
 
 function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
+}
+
+function createCrossBrowserAudioContext(): AudioContext {
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  return new Ctor();
+}
+
+function pickRecorderMime(kind: 'video-mp4' | 'video-webm' | 'audio'): { mimeType?: string; ext: string } {
+  if (typeof MediaRecorder === 'undefined') return { ext: kind === 'audio' ? 'webm' : 'mp4' };
+  const candidates =
+    kind === 'audio'
+      ? [
+          { mime: 'audio/webm;codecs=opus', ext: 'webm' },
+          { mime: 'audio/mp4', ext: 'm4a' },
+          { mime: 'audio/webm', ext: 'webm' },
+        ]
+      : kind === 'video-mp4'
+      ? [
+          { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+          { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
+          { mime: 'video/mp4', ext: 'mp4' },
+          { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+          { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+          { mime: 'video/webm', ext: 'webm' },
+        ]
+      : [
+          { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+          { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+          { mime: 'video/webm', ext: 'webm' },
+          { mime: 'video/mp4', ext: 'mp4' },
+        ];
+  for (const c of candidates) {
+    if (MediaRecorder.isTypeSupported(c.mime)) return { mimeType: c.mime, ext: c.ext };
+  }
+  return { ext: kind === 'video-mp4' ? 'mp4' : 'webm' };
 }
 
 // Keep one AudioContext/MediaElementAudioSourceNode per HTMLVideoElement across multiple exports
@@ -86,6 +123,9 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
   const [gifSize, setGifSize] = useState(0);
   const [exportedVideoUrl, setExportedVideoUrl] = useState('');
   const [exportedVideoSize, setExportedVideoSize] = useState(0);
+  const [exportFormat, setExportFormat] = useState<'mp4' | 'webm'>(preset === 'video-converter' ? 'webm' : 'mp4');
+  const [exportedExt, setExportedExt] = useState<'mp4' | 'webm'>('mp4');
+  const [exportEngineLabel, setExportEngineLabel] = useState('');
 
   // Recorder state
   const [recording, setRecording] = useState(false);
@@ -93,6 +133,7 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
   const [recElapsed, setRecElapsed] = useState(0);
   const [recordedUrl, setRecordedUrl] = useState('');
   const [recordedSize, setRecordedSize] = useState(0);
+  const [recordedExt, setRecordedExt] = useState('webm');
   const [snapshots, setSnapshots] = useState<{ url: string; blob: Blob }[]>([]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -508,17 +549,104 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
     }
   };
 
-  // Audio-preserving video export with live progress bar and preview playback
+  // Fast WebCodecs (mediabunny) export with automatic audio-preserving MediaRecorder fallback
   const reencodeVideo = async () => {
     const v = videoRef.current;
     if (!v || !file || !meta) return;
     setLoading(true);
-    setProgressPct(0);
+    setProgressPct(2);
     setErrMsg('');
+    setExportEngineLabel('');
     v.pause();
     setIsPlayingSel(false);
 
+    const stopAt = Math.min(meta.dur, Math.max(startSec + 0.15, endSec || meta.dur));
+    const shouldKeepAudio = !muteAudio && preset !== 'mute-video';
+    const isNormalSpeed = preset !== 'video-speed' || Math.abs(speed - 1) < 0.01;
+
     try {
+      // 1) Fast hardware-accelerated WebCodecs path via lazy `mediabunny` (faster than realtime!)
+      if (isNormalSpeed && typeof window !== 'undefined' && 'VideoEncoder' in window) {
+        try {
+          const mb = await import('mediabunny');
+          const input = new mb.Input({
+            formats: mb.ALL_FORMATS,
+            source: new mb.BlobSource(file),
+          });
+          const target = new mb.BufferTarget();
+          const output = new mb.Output({
+            format: exportFormat === 'mp4'
+              ? new mb.Mp4OutputFormat({ fastStart: 'in-memory' })
+              : new mb.WebMOutputFormat(),
+            target,
+          });
+
+          const videoOpts: {
+            crop?: { left: number; top: number; width: number; height: number };
+            width?: number;
+            rotate?: 0 | 90 | 180 | 270;
+            bitrate?: number;
+            allowTransformationMetadata?: boolean;
+          } = {};
+
+          if (preset === 'video-crop') {
+            const left = Math.max(0, Math.floor(((cropBox.x / 100) * meta.w) / 2) * 2);
+            const top = Math.max(0, Math.floor(((cropBox.y / 100) * meta.h) / 2) * 2);
+            const cw = Math.max(16, Math.floor(((cropBox.w / 100) * meta.w) / 2) * 2);
+            const ch = Math.max(16, Math.floor(((cropBox.h / 100) * meta.h) / 2) * 2);
+            videoOpts.crop = {
+              left,
+              top,
+              width: Math.min(meta.w - left, cw),
+              height: Math.min(meta.h - top, ch),
+            };
+          }
+          if (preset === 'video-resize' || preset === 'video-compress') {
+            const evenW = Math.max(64, Math.floor(Math.min(targetW, meta.w) / 2) * 2);
+            videoOpts.width = evenW;
+          }
+          if (preset === 'video-compress') {
+            videoOpts.bitrate = bitrateKbps * 1000;
+          }
+          if (rotDeg === 90 || rotDeg === 180 || rotDeg === 270) {
+            videoOpts.rotate = rotDeg;
+            videoOpts.allowTransformationMetadata = false;
+          }
+
+          const hasTrim = startSec > 0.02 || stopAt < meta.dur - 0.05;
+          const conv = await mb.Conversion.init({
+            input,
+            output,
+            trim: hasTrim ? { start: startSec, end: stopAt } : undefined,
+            video: Object.keys(videoOpts).length > 0 ? videoOpts : undefined,
+            audio: shouldKeepAudio ? undefined : { discard: true },
+            showWarnings: false,
+          });
+
+          if (conv.isValid) {
+            conv.onProgress = (p: number) => setProgressPct(Math.min(99, Math.max(4, Math.round(p * 100))));
+            await conv.execute();
+            if (target.buffer && target.buffer.byteLength > 0) {
+              const mime = exportFormat === 'mp4' ? 'video/mp4' : 'video/webm';
+              const blob = new Blob([target.buffer], { type: mime });
+              setProgressPct(100);
+              if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
+              setExportedVideoUrl(URL.createObjectURL(blob));
+              setExportedVideoSize(blob.size);
+              setExportedExt(exportFormat);
+              setExportEngineLabel(`Fast WebCodecs ${exportFormat.toUpperCase()}`);
+              downloadBlob(blob, `${file.name.replace(/\.[^.]+$/, '')}-${preset}.${exportFormat}`);
+              input.dispose();
+              return;
+            }
+          }
+          input.dispose();
+        } catch {
+          // Gracefully fall through to universal MediaRecorder path
+        }
+      }
+
+      // 2) Universal MediaRecorder fallback (handles speed changes, iOS Safari, Firefox & legacy codecs)
       const sx = preset === 'video-crop' ? (cropBox.x / 100) * v.videoWidth : 0;
       const sy = preset === 'video-crop' ? (cropBox.y / 100) * v.videoHeight : 0;
       const sw = preset === 'video-crop' ? Math.max(16, (cropBox.w / 100) * v.videoWidth) : v.videoWidth;
@@ -528,19 +656,18 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
       const rotated = rotDeg % 180 !== 0;
 
       const cv = document.createElement('canvas');
-      cv.width = rotated ? h : w;
-      cv.height = rotated ? w : h;
+      cv.width = Math.max(16, Math.floor((rotated ? h : w) / 2) * 2);
+      cv.height = Math.max(16, Math.floor((rotated ? w : h) / 2) * 2);
       const ctx = cv.getContext('2d')!;
       const canvasStream = cv.captureStream(30);
 
       // Preserve original video audio track via Web Audio MediaStreamAudioDestinationNode unless muted
       const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
-      const shouldKeepAudio = !muteAudio && preset !== 'mute-video';
       if (shouldKeepAudio) {
         try {
           let graph = videoAudioGraph.get(v);
           if (!graph) {
-            const actx = new AudioContext();
+            const actx = createCrossBrowserAudioContext();
             const src = actx.createMediaElementSource(v);
             const dest = actx.createMediaStreamDestination();
             src.connect(dest);
@@ -556,24 +683,20 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
       }
 
       const combinedStream = new MediaStream(tracks);
-      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
-        ? 'video/webm;codecs=vp9,opus'
-        : MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
-        ? 'video/webm;codecs=vp8,opus'
-        : 'video/webm';
+      const picked = pickRecorderMime(exportFormat === 'mp4' ? 'video-mp4' : 'video-webm');
+      const recOpts: MediaRecorderOptions = { videoBitsPerSecond: bitrateKbps * 1000 };
+      if (picked.mimeType) recOpts.mimeType = picked.mimeType;
 
-      const rec = new MediaRecorder(combinedStream, {
-        mimeType,
-        videoBitsPerSecond: bitrateKbps * 1000,
-      });
+      const rec = new MediaRecorder(combinedStream, recOpts);
+      const outExt: 'mp4' | 'webm' = picked.ext === 'mp4' ? 'mp4' : 'webm';
+      const outMime = outExt === 'mp4' ? 'video/mp4' : 'video/webm';
 
       const chunks: Blob[] = [];
       rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
       const done = new Promise<Blob>((res) => {
-        rec.onstop = () => res(new Blob(chunks, { type: 'video/webm' }));
+        rec.onstop = () => res(new Blob(chunks, { type: outMime }));
       });
 
-      const stopAt = Math.min(meta.dur, Math.max(startSec + 0.15, endSec || meta.dur));
       const totalSpan = Math.max(0.15, stopAt - startSec);
 
       v.currentTime = startSec;
@@ -603,7 +726,7 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
           ctx.rotate((rotDeg * Math.PI) / 180);
           ctx.drawImage(v, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
         } else {
-          ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, h);
+          ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
         }
         ctx.restore();
         requestAnimationFrame(drawLoop);
@@ -615,7 +738,9 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
       if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
       setExportedVideoUrl(URL.createObjectURL(blob));
       setExportedVideoSize(blob.size);
-      downloadBlob(blob, `${file.name.replace(/\.[^.]+$/, '')}-${preset}.webm`);
+      setExportedExt(outExt);
+      setExportEngineLabel(`Live Recorder ${outExt.toUpperCase()}`);
+      downloadBlob(blob, `${file.name.replace(/\.[^.]+$/, '')}-${preset}.${outExt}`);
     } catch (e) {
       setErrMsg(e instanceof Error ? e.message : 'Video export failed in this browser.');
     } finally {
@@ -628,7 +753,7 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
     const cv = meterCanvasRef.current;
     if (!cv || stream.getAudioTracks().length === 0) return;
     try {
-      const ctx = new AudioContext();
+      const ctx = createCrossBrowserAudioContext();
       const src = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 128;
@@ -678,15 +803,16 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
       startAudioMeter(stream);
       if (preset === 'webcam-photo') return;
 
-      const mime = preset === 'voice-recorder' ? 'audio/webm' : 'video/webm';
-      const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported(mime) ? mime : undefined });
+      const picked = pickRecorderMime(preset === 'voice-recorder' ? 'audio' : 'video-webm');
+      const rec = new MediaRecorder(stream, picked.mimeType ? { mimeType: picked.mimeType } : undefined);
       const chunks: Blob[] = [];
       rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
       rec.onstop = () => {
-        const blob = new Blob(chunks, { type: mime });
+        const blob = new Blob(chunks, { type: picked.mimeType || (preset === 'voice-recorder' ? 'audio/webm' : 'video/webm') });
         if (recordedUrl) URL.revokeObjectURL(recordedUrl);
         setRecordedUrl(URL.createObjectURL(blob));
         setRecordedSize(blob.size);
+        setRecordedExt(picked.ext);
         stream.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
         if (recTimerRef.current !== null) clearInterval(recTimerRef.current);
@@ -771,15 +897,33 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
                 Extract Frames
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => void reencodeVideo()}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                Save WebM
-              </button>
+              <>
+                <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setExportFormat('mp4')}
+                    className={`px-2.5 py-1.5 rounded-lg cursor-pointer transition-all ${exportFormat === 'mp4' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+                  >
+                    MP4
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExportFormat('webm')}
+                    className={`px-2.5 py-1.5 rounded-lg cursor-pointer transition-all ${exportFormat === 'webm' ? 'bg-white text-violet-700 shadow-xs' : 'text-slate-500'}`}
+                  >
+                    WebM
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void reencodeVideo()}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                  Save {exportFormat.toUpperCase()}
+                </button>
+              </>
             )}
           </div>
         )
@@ -865,14 +1009,14 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
             <div className="space-y-3 pt-3 border-t border-slate-100">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                 <span>Recorded Preview ({formatBytes(recordedSize)})</span>
-                <a href={recordedUrl} download={`${preset}-${Date.now()}.webm`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline">
-                  <Download size={13} /> Download Recording
+                <a href={recordedUrl} download={`${preset}-${Date.now()}.${recordedExt}`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline">
+                  <Download size={13} /> Download {recordedExt.toUpperCase()}
                 </a>
               </div>
               {preset === 'voice-recorder' ? (
                 <audio src={recordedUrl} controls className="w-full" />
               ) : (
-                <video src={recordedUrl} controls className="w-full max-h-[42vh] rounded-xl bg-black" />
+                <video src={recordedUrl} controls playsInline className="w-full max-h-[42vh] rounded-xl bg-black" />
               )}
             </div>
           )}
@@ -1290,7 +1434,14 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
                 <div className="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-sm space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-extrabold text-emerald-800">Exported Video Ready</h3>
+                      <h3 className="text-sm font-extrabold text-emerald-800 flex items-center gap-2">
+                        Exported Video Ready
+                        {exportEngineLabel && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                            {exportEngineLabel}
+                          </span>
+                        )}
+                      </h3>
                       <p className="text-xs text-slate-500">
                         {formatBytes(file.size)} → <strong className="text-slate-800">{formatBytes(exportedVideoSize)}</strong>
                         {exportedVideoSize < file.size && (
@@ -1300,11 +1451,11 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
                         )}
                       </p>
                     </div>
-                    <a href={exportedVideoUrl} download={`${file.name.replace(/\.[^.]+$/, '')}-${preset}.webm`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline">
-                      <Download size={14} /> Download WebM
+                    <a href={exportedVideoUrl} download={`${file.name.replace(/\.[^.]+$/, '')}-${preset}.${exportedExt}`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline">
+                      <Download size={14} /> Download {exportedExt.toUpperCase()}
                     </a>
                   </div>
-                  <video src={exportedVideoUrl} controls className="w-full max-h-[38vh] rounded-xl bg-black" />
+                  <video src={exportedVideoUrl} controls playsInline className="w-full max-h-[38vh] rounded-xl bg-black" />
                 </div>
               )}
             </div>

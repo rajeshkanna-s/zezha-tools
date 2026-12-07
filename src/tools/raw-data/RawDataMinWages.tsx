@@ -20,9 +20,7 @@ export const RawDataMinWages: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof minimumWagesData[0]) => [r.sNo, r.state, r.category, fmt(r.monthlyMin), fmt(r.dailyMin), r.effectiveFrom, r.zone, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, State: r.state, Category: r.category, 'Monthly Min': r.monthlyMin, 'Daily Min': r.dailyMin, 'Effective From': r.effectiveFrom, Zone: r.zone, Remarks: r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Min Wages'); XLSX.writeFile(wb, 'Minimum_Wages_India.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, State: r.state, Category: r.category, 'Monthly Min': r.monthlyMin, 'Daily Min': r.dailyMin, 'Effective From': r.effectiveFrom, Zone: r.zone, Remarks: r.remarks })), 'Min Wages', 'Minimum_Wages_India.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Minimum Wages — State-wise (India)', 14, 18);

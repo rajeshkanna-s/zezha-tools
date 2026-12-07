@@ -22,9 +22,7 @@ export const RawDataTaxSlabs: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'Assessment Year': r.assessmentYear, 'Regime': r.regime, 'Slab From': r.slabFrom, 'Slab To': r.slabTo || 'Above', 'Rate': r.rate, 'Surcharge': r.surcharge, 'Cess': r.cess })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Tax Slabs'); XLSX.writeFile(wb, 'India_Tax_Slabs.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ 'S.No': r.sNo, 'Assessment Year': r.assessmentYear, 'Regime': r.regime, 'Slab From': r.slabFrom, 'Slab To': r.slabTo || 'Above', 'Rate': r.rate, 'Surcharge': r.surcharge, 'Cess': r.cess })), 'Tax Slabs', 'India_Tax_Slabs.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(16); doc.text('India Tax Slabs (Historical)', 14, 20);

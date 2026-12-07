@@ -42,18 +42,14 @@ export const RawDataIndianStates: React.FC<RawDataIndianStatesProps> = ({ onBack
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const handleDownloadExcel = async () => { const XLSX = await import('xlsx');
-        const worksheet = XLSX.utils.json_to_sheet(filteredData.map(row => ({
+    const handleDownloadExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filteredData.map(row => ({
             'S.No': row.sNo,
             'State / Union Territory': row.stateOrUt,
             'Type': row.type,
             'Capital': row.capital,
             'Official Language(s)': row.officialLanguages,
             'ISO Code': row.isoCode
-        })));
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "States and Cities");
-        XLSX.writeFile(workbook, "Indian_States_Cities.xlsx");
+        })), "States and Cities", "Indian_States_Cities.xlsx");
     };
 
     const handleDownloadPDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);

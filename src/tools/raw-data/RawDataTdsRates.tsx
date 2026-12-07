@@ -21,9 +21,7 @@ export const RawDataTdsRates: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, 'Section': r.section, 'Nature': r.nature, 'Threshold': r.thresholdPerYear, 'Individual/HUF': r.individualHUF, 'Other': r.otherThanIndividual, 'No PAN': r.noPAN, 'Remarks': r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'TDS Rates'); XLSX.writeFile(wb, 'TDS_Rate_Chart_FY2025-26.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, 'Section': r.section, 'Nature': r.nature, 'Threshold': r.thresholdPerYear, 'Individual/HUF': r.individualHUF, 'Other': r.otherThanIndividual, 'No PAN': r.noPAN, 'Remarks': r.remarks })), 'TDS Rates', 'TDS_Rate_Chart_FY2025-26.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('TDS Rate Chart — FY 2025-26', 14, 18);

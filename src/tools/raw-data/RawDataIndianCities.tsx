@@ -45,18 +45,14 @@ export const RawDataIndianCities: React.FC<RawDataIndianCitiesProps> = ({ onBack
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const handleDownloadExcel = async () => { const XLSX = await import('xlsx');
-        const worksheet = XLSX.utils.json_to_sheet(filteredData.map(row => ({
+    const handleDownloadExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filteredData.map(row => ({
             'City': row.city,
             'State / Union Territory': row.stateOrUt,
             'State Code': row.stateCode,
             'Known For': row.knownFor,
             'Population (Census/Est.)': row.population,
             'Tier Classification': row.tier
-        })));
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Indian Cities");
-        XLSX.writeFile(workbook, "Indian_Cities.xlsx");
+        })), "Indian Cities", "Indian_Cities.xlsx");
     };
 
     const handleDownloadPDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);

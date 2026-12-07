@@ -16,19 +16,19 @@ const CFG: Record<AudioPreset, { title: string; subtitle: string }> = {
   'audio-inspector': { title: 'Audio Inspector', subtitle: 'Inspect sample rate, channels, peak dBFS, duration & interactive waveform locally' },
   'audio-waveform': { title: 'Audio Waveform Viewer', subtitle: 'Visualize crisp high-DPI waveforms, scrub audio & export transparent PNG' },
   'audio-spectrogram': { title: 'Audio Spectrogram', subtitle: 'Render frequency-time energy spectrograms & export PNG directly in browser' },
-  'audio-trimmer': { title: 'Audio Trimmer', subtitle: 'Drag on the waveform to trim, preview selection with fades & volume, and save lossless WAV' },
-  'extract-audio': { title: 'Extract Audio from Video', subtitle: 'Decode audio tracks from MP4/WebM/MOV files, trim on waveform & export WAV locally' },
+  'audio-trimmer': { title: 'Audio Trimmer', subtitle: 'Drag on the waveform to trim, preview selection with fades & volume, and save WAV or MP3' },
+  'extract-audio': { title: 'Extract Audio from Video', subtitle: 'Decode audio tracks from MP4/WebM/MOV files, trim on waveform & export WAV or MP3 locally' },
   'audio-volume': { title: 'Audio Volume & Gain Studio', subtitle: 'Adjust gain in dB (-24 dB to +24 dB) with live preview & peak clipping protection' },
   'audio-fade': { title: 'Audio Fade In / Fade Out', subtitle: 'Apply smooth fade-in and fade-out curves with visual waveform preview' },
   'audio-speed': { title: 'Audio Speed Changer', subtitle: 'Speed up or slow down playback rate (0.5× to 2.5×) with instant audio preview' },
-  'audio-tempo': { title: 'Audio Tempo Changer', subtitle: 'Adjust audio playback tempo with live waveform scrubbing & lossless WAV export' },
+  'audio-tempo': { title: 'Audio Tempo Changer', subtitle: 'Adjust audio playback tempo with live waveform scrubbing & WAV/MP3 export' },
   'audio-pitch': { title: 'Audio Pitch & Rate Shifter', subtitle: 'Shift playback pitch in semitones (-12 to +12) cleanly in Web Audio' },
   'reverse-audio': { title: 'Reverse Audio', subtitle: 'Preview and export audio clips backwards sample-by-sample' },
   'normalize-audio': { title: 'Normalize Audio', subtitle: 'Normalize peak amplitude cleanly to -1 dBFS across all channels' },
   'remove-silence': { title: 'Remove Leading / Trailing Silence', subtitle: 'Auto-detect silence threshold, visualize cut points on waveform & trim cleanly' },
-  'stereo-to-mono': { title: 'Stereo to Mono Converter', subtitle: 'Downmix multi-channel stereo audio cleanly to a single mono WAV' },
-  'audio-converter': { title: 'Audio to WAV Converter', subtitle: 'Decode MP3/OGG/AAC/WebM/FLAC to lossless uncompressed 16-bit WAV' },
-  'audio-joiner': { title: 'Join / Merge Audio Files', subtitle: 'Order multiple audio clips, preview tracks & concatenate into one seamless WAV' },
+  'stereo-to-mono': { title: 'Stereo to Mono Converter', subtitle: 'Downmix multi-channel stereo audio cleanly to mono WAV or MP3' },
+  'audio-converter': { title: 'Audio Converter (WAV / MP3)', subtitle: 'Convert audio locally between lossless 16-bit WAV and MP3 (128 / 192 / 320 kbps)' },
+  'audio-joiner': { title: 'Join / Merge Audio Files', subtitle: 'Order multiple audio clips, preview tracks & concatenate into one seamless WAV or MP3' },
 };
 
 const WAVE_THEMES = [
@@ -83,6 +83,48 @@ function encodeWav(buffer: AudioBuffer): Blob {
   return new Blob([ab], { type: 'audio/wav' });
 }
 
+function createCrossBrowserAudioContext(): AudioContext {
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  return new Ctor();
+}
+
+async function encodeMp3(buffer: AudioBuffer, kbps: number): Promise<Blob> {
+  const { Mp3Encoder } = await import('@breezystack/lamejs');
+  const numCh = Math.min(2, buffer.numberOfChannels);
+  const encoder = new Mp3Encoder(numCh, buffer.sampleRate, kbps);
+
+  const floatToInt16 = (f32: Float32Array): Int16Array => {
+    const out = new Int16Array(f32.length);
+    for (let i = 0; i < f32.length; i++) {
+      const s = Math.max(-1, Math.min(1, f32[i]));
+      out[i] = s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff);
+    }
+    return out;
+  };
+
+  const left = floatToInt16(buffer.getChannelData(0));
+  const right = numCh > 1 ? floatToInt16(buffer.getChannelData(1)) : undefined;
+  const blockSize = 1152;
+  const chunks: Uint8Array[] = [];
+
+  for (let i = 0; i < left.length; i += blockSize) {
+    const lChunk = left.subarray(i, i + blockSize);
+    const rChunk = right ? right.subarray(i, i + blockSize) : undefined;
+    const mp3buf = encoder.encodeBuffer(lChunk, rChunk);
+    if (mp3buf.length > 0) chunks.push(new Uint8Array(mp3buf));
+    // Yield periodically on long tracks so UI spinner stays smooth
+    if ((i / blockSize) % 450 === 0 && i > 0) {
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  const endBuf = encoder.flush();
+  if (endBuf.length > 0) chunks.push(new Uint8Array(endBuf));
+
+  return new Blob(chunks.map((u) => new Uint8Array(u).buffer), { type: 'audio/mpeg' });
+}
+
 interface JoinedTrack {
   id: string;
   file: File;
@@ -109,6 +151,8 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
   const [silenceDb, setSilenceDb] = useState(-36);
   const [loopPlay, setLoopPlay] = useState(false);
   const [themeId, setThemeId] = useState('jelly');
+  const [exportFormat, setExportFormat] = useState<'wav' | 'mp3'>(preset === 'audio-converter' ? 'mp3' : 'wav');
+  const [mp3Bitrate, setMp3Bitrate] = useState<128 | 192 | 320>(192);
 
   // Playback & UI state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -226,8 +270,11 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
     if (!incoming.length) return;
     setLoading(true);
     try {
-      const ctx = ctxRef.current || new AudioContext();
+      const ctx = ctxRef.current || createCrossBrowserAudioContext();
       ctxRef.current = ctx;
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => {});
+      }
 
       if (preset === 'audio-joiner') {
         const decodedList: JoinedTrack[] = [];
@@ -351,7 +398,7 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
       return;
     }
 
-    const ctx = ctxRef.current || new AudioContext();
+    const ctx = ctxRef.current || createCrossBrowserAudioContext();
     ctxRef.current = ctx;
     if (ctx.state === 'suspended') await ctx.resume();
 
@@ -652,10 +699,12 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
     setSemitones(0);
   };
 
-  const exportWav = async () => {
+  const exportAudio = async (forcedFmt?: 'wav' | 'mp3') => {
     if (!audioBuf && joinedTracks.length === 0) return;
     stopPlayback();
     setLoading(true);
+    setErrorMsg('');
+    const fmt = forcedFmt || exportFormat;
     try {
       let outBuf: AudioBuffer;
       if (preset === 'audio-joiner' && joinedTracks.length > 1) {
@@ -675,10 +724,18 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
         outBuf = await buildProcessedBuffer(audioBuf!);
       }
 
-      const wav = encodeWav(outBuf);
       const baseName = (files[0]?.name || 'audio').replace(/\.[^.]+$/, '');
-      downloadBlob(wav, `${baseName}-${preset}.wav`);
-      setLastSavedInfo(`Saved ${formatBytes(wav.size)} lossless 16-bit WAV (${outBuf.duration.toFixed(2)}s)`);
+      if (fmt === 'mp3') {
+        const mp3 = await encodeMp3(outBuf, mp3Bitrate);
+        downloadBlob(mp3, `${baseName}-${preset}.mp3`);
+        setLastSavedInfo(`Saved ${formatBytes(mp3.size)} MP3 @ ${mp3Bitrate} kbps (${outBuf.duration.toFixed(2)}s)`);
+      } else {
+        const wav = encodeWav(outBuf);
+        downloadBlob(wav, `${baseName}-${preset}.wav`);
+        setLastSavedInfo(`Saved ${formatBytes(wav.size)} lossless 16-bit WAV (${outBuf.duration.toFixed(2)}s)`);
+      }
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? `Export failed: ${e.message}` : 'Audio encoding failed.');
     } finally {
       setLoading(false);
     }
@@ -717,6 +774,8 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
   const outputDur = selectedDur / Math.max(0.1, effectiveSpeed);
   const outChannels = audioBuf ? (mixMono ? 1 : audioBuf.numberOfChannels) : 2;
   const estimatedWavBytes = audioBuf ? Math.round(outputDur * audioBuf.sampleRate * outChannels * 2 + 44) : 0;
+  const estimatedMp3Bytes = audioBuf ? Math.round((outputDur * mp3Bitrate * 1000) / 8) : 0;
+  const estimatedOutBytes = exportFormat === 'mp3' ? estimatedMp3Bytes : estimatedWavBytes;
 
   return (
     <ToolShell
@@ -744,14 +803,42 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
             >
               <X size={13} /> Close
             </button>
+            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setExportFormat('wav')}
+                className={`px-2.5 py-1.5 rounded-lg cursor-pointer transition-all ${exportFormat === 'wav' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+              >
+                WAV
+              </button>
+              <button
+                type="button"
+                onClick={() => setExportFormat('mp3')}
+                className={`px-2.5 py-1.5 rounded-lg cursor-pointer transition-all ${exportFormat === 'mp3' ? 'bg-white text-violet-700 shadow-xs' : 'text-slate-500'}`}
+              >
+                MP3
+              </button>
+            </div>
+            {exportFormat === 'mp3' && (
+              <select
+                value={mp3Bitrate}
+                onChange={(e) => setMp3Bitrate(Number(e.target.value) as 128 | 192 | 320)}
+                aria-label="MP3 bitrate"
+                className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                <option value={128}>128 kbps</option>
+                <option value={192}>192 kbps</option>
+                <option value={320}>320 kbps</option>
+              </select>
+            )}
             <button
               type="button"
-              onClick={exportWav}
+              onClick={() => void exportAudio()}
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md disabled:opacity-50 cursor-pointer"
             >
               {loading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-              Save WAV
+              {exportFormat === 'mp3' ? 'Save MP3' : 'Save WAV'}
             </button>
           </div>
         )
@@ -1093,15 +1180,21 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
               <p className="font-extrabold text-slate-900 mt-0.5">{formatBytes(files[0]?.size || 0)}</p>
             </div>
             <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-2xs col-span-2 sm:col-span-1">
-              <span className="text-[10px] font-bold uppercase text-slate-400">Est. Output WAV</span>
-              <p className="font-extrabold text-violet-700 mt-0.5">~{formatBytes(estimatedWavBytes)}</p>
+              <span className="text-[10px] font-bold uppercase text-slate-400">Est. Output {exportFormat.toUpperCase()}</span>
+              <p className="font-extrabold text-violet-700 mt-0.5">~{formatBytes(estimatedOutBytes)}</p>
             </div>
           </div>
 
-          {/* JellyKit-style Output Info & Status Footer */}
+          {/* Output Info & Status Footer */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
             <p>
-              Output: <strong className="text-slate-700">16-bit WAV, {(audioBuf.sampleRate / 1000).toFixed(1)} kHz, {outChannels === 1 ? 'Mono' : 'Stereo'}, about {formatBytes(estimatedWavBytes)}</strong> ({outputDur.toFixed(2)}s). WAV is lossless; compressed formats like MP3 can&apos;t be encoded by browsers natively.
+              Output:{' '}
+              <strong className="text-slate-700">
+                {exportFormat === 'mp3'
+                  ? `MP3 (${mp3Bitrate} kbps), ${(audioBuf.sampleRate / 1000).toFixed(1)} kHz, ${outChannels === 1 ? 'Mono' : 'Stereo'}, about ${formatBytes(estimatedMp3Bytes)}`
+                  : `16-bit WAV (lossless), ${(audioBuf.sampleRate / 1000).toFixed(1)} kHz, ${outChannels === 1 ? 'Mono' : 'Stereo'}, about ${formatBytes(estimatedWavBytes)}`}
+              </strong>{' '}
+              ({outputDur.toFixed(2)}s). Switch between lossless WAV and compact MP3 anytime — encoded 100% locally.
             </p>
             {lastSavedInfo && (
               <span className="text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">

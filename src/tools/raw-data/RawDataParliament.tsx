@@ -12,7 +12,7 @@ export const RawDataParliament: React.FC<Props> = ({ onBack }) => {
     const cols = ['S.No', 'Constituency', 'State', 'House', 'Type', 'Reserved For'];
     const row = (r: typeof indianParliamentData[0]) => [r.sNo, r.constituency, r.state, r.house, r.type, r.reservedFor];
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'Constituency': r.constituency, 'State': r.state, 'House': r.house, 'Type': r.type, 'Reserved For': r.reservedFor }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Parliament'); XLSX.writeFile(wb, 'Indian_Parliament.xlsx'); };
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ 'S.No': r.sNo, 'Constituency': r.constituency, 'State': r.state, 'House': r.house, 'Type': r.type, 'Reserved For': r.reservedFor })), 'Parliament', 'Indian_Parliament.xlsx'); };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF(); doc.setFontSize(16); doc.text('Indian Parliament Constituencies', 14, 20); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28); autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 9 }, headStyles: { fillColor: [220, 38, 38] } }); doc.save('Indian_Parliament.pdf'); };
 
     return (

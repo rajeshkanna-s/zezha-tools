@@ -19,9 +19,7 @@ export const RawDataStatutoryDueDates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof statutoryDueDatesData[0]) => [r.sNo, r.obligation, r.dueDate, r.frequency, r.applicableLaw, r.lateFee, r.department, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, Obligation: r.obligation, 'Due Date': r.dueDate, Frequency: r.frequency, Law: r.applicableLaw, 'Late Fee': r.lateFee, Dept: r.department, Remarks: r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Due Dates'); XLSX.writeFile(wb, 'Statutory_Due_Dates.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, Obligation: r.obligation, 'Due Date': r.dueDate, Frequency: r.frequency, Law: r.applicableLaw, 'Late Fee': r.lateFee, Dept: r.department, Remarks: r.remarks })), 'Due Dates', 'Statutory_Due_Dates.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Statutory Payment Due Dates — HR & Finance', 14, 18);

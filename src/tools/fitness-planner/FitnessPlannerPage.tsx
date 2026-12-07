@@ -210,7 +210,7 @@ export const FitnessPlannerPage: React.FC = () => {
     const weeklyWeightDelta = weeklyDelta / 7700; // in kg
     const scaleFactor = weightUnit === 'kg' ? 1 : 2.20462;
 
-    let currentWeight = weight;
+    let currentWeight = Number(weight) || 0;
     for (let wk = 0; wk <= 12; wk++) {
       data.push({
         name: `Wk ${wk}`,

@@ -19,9 +19,7 @@ export const RawDataDepreciation: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof depreciationRatesData[0]) => [r.sNo, r.block, r.assetType, r.description, r.wdvRate, r.slmRate, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, Block: r.block, 'Asset Type': r.assetType, Description: r.description, 'WDV Rate': r.wdvRate, 'SLM Rate': r.slmRate, Remarks: r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Depreciation'); XLSX.writeFile(wb, 'Depreciation_Rates_IT_Act.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, Block: r.block, 'Asset Type': r.assetType, Description: r.description, 'WDV Rate': r.wdvRate, 'SLM Rate': r.slmRate, Remarks: r.remarks })), 'Depreciation', 'Depreciation_Rates_IT_Act.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Depreciation Rates — IT Act, Schedule II', 14, 18);

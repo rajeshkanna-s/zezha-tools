@@ -50,8 +50,7 @@ export const RawDataIndianCars: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([allCols.join('\t'), ...filtered.map(r => allRow(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({
             '#': r.sNo, Make: r.make, Model: r.model, Variant: r.variant, Fuel: r.fuel,
             Transmission: r.transmission, Segment: r.segment, 'Engine CC': r.engineCC || 'EV',
             'Ex-Showroom Delhi': r.exShowroomDelhi,
@@ -59,8 +58,7 @@ export const RawDataIndianCars: React.FC<Props> = ({ onBack }) => {
             'On-Road Bangalore': r.onRoadBangalore, 'On-Road Chennai': r.onRoadChennai,
             'On-Road Hyderabad': r.onRoadHyderabad, 'On-Road Kolkata': r.onRoadKolkata,
             'On-Road Pune': r.onRoadPune, 'On-Road Ahmedabad': r.onRoadAhmedabad,
-        })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cars'); XLSX.writeFile(wb, 'Indian_Cars_Prices.xlsx');
+        })), 'Cars', 'Indian_Cars_Prices.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Indian Cars — Ex-Showroom & On-Road Prices', 14, 18);

@@ -48,8 +48,7 @@ export const RawDataIndianColleges: React.FC<RawDataIndianCollegesProps> = ({ on
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const handleDownloadExcel = async () => { const XLSX = await import('xlsx');
-        const worksheet = XLSX.utils.json_to_sheet(filteredData.map((row: any) => ({
+    const handleDownloadExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filteredData.map((row: any) => ({
             'S.No': row['S.No'],
             'State / UT': row['State / UT'],
             'City': row['City'],
@@ -58,10 +57,7 @@ export const RawDataIndianColleges: React.FC<RawDataIndianCollegesProps> = ({ on
             'Courses Offered': row['Courses Offered'],
             'Est. Year': row['Est. Year'],
             'Status': row['Status']
-        })));
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Indian Colleges");
-        XLSX.writeFile(workbook, "Indian_Colleges_Data.xlsx");
+        })), "Indian Colleges", "Indian_Colleges_Data.xlsx");
     };
 
     const handleDownloadPDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);

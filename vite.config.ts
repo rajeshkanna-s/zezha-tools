@@ -60,8 +60,14 @@ export default defineConfig({
             if (/\/node_modules\/(js-yaml|marked|dompurify|diff|fflate|gifenc|exifr)\//.test(norm)) {
               return 'vendor-syntax-data';
             }
-            if (/\/node_modules\/(xlsx|xlsx-js-style)\//.test(norm)) {
-              return 'vendor-sheets';
+            if (/\/node_modules\/@breezystack\/lamejs\//.test(norm)) {
+              return 'vendor-mp3';
+            }
+            if (/\/node_modules\/mediabunny\//.test(norm)) {
+              return 'vendor-mp4';
+            }
+            if (/\/node_modules\/@mediapipe\/tasks-vision\//.test(norm)) {
+              return 'vendor-ai-bg';
             }
             if (/\/node_modules\/papaparse\//.test(norm)) {
               return 'vendor-csv';

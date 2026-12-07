@@ -95,7 +95,7 @@ export const LifeDecisionSimulatorPage: React.FC<Props> = ({ onBack, onHome, emb
                         <span className="hidden lg:flex items-center px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-100 text-emerald-700 text-xs font-semibold">
                             <ShieldCheck size={14} className="mr-1.5 text-emerald-500" /> Local Processing
                         </span>
-                        <UserMenu onAccount={onHome} />
+                        <UserMenu onAccount={() => onHome?.()} />
                     </div>
                 </header>
             )}

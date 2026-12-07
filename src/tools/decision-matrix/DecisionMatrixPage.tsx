@@ -565,7 +565,7 @@ export const DecisionMatrixPage: React.FC = () => {
                   <Tooltip
                     contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
                   />
-                  <Legend verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: 10, fontWeight: 600, pt: 10 }} />
+                  <Legend verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: 10, fontWeight: 600, paddingTop: 10 }} />
                   {criteria.map((c, index) => (
                     <Bar
                       key={c.id}

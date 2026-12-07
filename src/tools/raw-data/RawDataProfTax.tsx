@@ -20,9 +20,7 @@ export const RawDataProfTax: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof professionalTaxData[0]) => [r.sNo, r.state, fmt(r.monthlySlabFrom), r.monthlySlabTo ? fmt(r.monthlySlabTo) : 'Above', fmt(r.monthlyTax), fmt(r.maxAnnual), r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = async () => { const XLSX = await import('xlsx');
-        const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, State: r.state, 'Slab From': r.monthlySlabFrom, 'Slab To': r.monthlySlabTo || 'Above', 'Monthly Tax': r.monthlyTax, 'Max Annual': r.maxAnnual, Remarks: r.remarks })));
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Prof Tax'); XLSX.writeFile(wb, 'Professional_Tax_Rates.xlsx');
+    const handleExcel = async () => { const { exportRowsToExcel } = await import('../../utils/excelExport'); exportRowsToExcel(filtered.map(r => ({ '#': r.sNo, State: r.state, 'Slab From': r.monthlySlabFrom, 'Slab To': r.monthlySlabTo || 'Above', 'Monthly Tax': r.monthlyTax, 'Max Annual': r.maxAnnual, Remarks: r.remarks })), 'Prof Tax', 'Professional_Tax_Rates.xlsx');
     };
     const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Professional Tax — State-wise Rates', 14, 18);
