@@ -2,8 +2,8 @@ const CACHE_NAME = 'zezha-tools-__BUILD_STAMP__';
 const CORE_SHELL = [
   '/',
   '/manifest.webmanifest',
+  '/zezha-logo-128.png',
   '/icon.svg',
-  '/pdf.worker.min.mjs',
 ];
 
 self.addEventListener('install', (event) => {
@@ -39,8 +39,11 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/assets/') ||
     url.pathname.endsWith('.woff2') ||
+    url.pathname.endsWith('.woff') ||
+    url.pathname.endsWith('.ttf') ||
     url.pathname.endsWith('.mjs') ||
     url.pathname.endsWith('.svg') ||
+    url.pathname.endsWith('.png') ||
     url.pathname.startsWith('/data/')
   ) {
     event.respondWith(

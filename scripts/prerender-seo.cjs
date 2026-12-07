@@ -269,7 +269,7 @@ const BOOT_SHELL_HTML = `
 </style>
 <div id="zezha-boot" aria-label="Loading ZEZHA Tools">
   <div id="zezha-boot-logo">
-    <img src="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png" alt="ZEZHA Tools" width="28" height="28" style="border-radius:6px;object-fit:contain;" />
+    <img src="/zezha-logo-128.png" alt="ZEZHA Tools" width="28" height="28" decoding="async" style="border-radius:6px;object-fit:contain;" />
     <span>ZEZHA <span style="color:#4f46e5;">TOOLS</span></span>
   </div>
   <div id="zezha-boot-bar"></div>
@@ -313,7 +313,7 @@ function renderAppShell(activeSectionId, mainContent) {
       <!-- Sidebar matching ToolsSidebar -->
       <aside class="seo-sidebar">
         <div style="padding:16px 18px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:10px;">
-          <img src="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png" alt="Zezha Tools" style="width:28px;height:28px;object-fit:contain;border-radius:6px;" />
+          <img src="/zezha-logo-128.png" alt="Zezha Tools" width="28" height="28" style="width:28px;height:28px;object-fit:contain;border-radius:6px;" />
           <div>
             <a href="/" style="font-size:15px;font-weight:900;color:#0f172a;text-decoration:none;letter-spacing:-0.3px;display:block;line-height:1.2;">ZEZHA Tools</a>
             <span style="font-size:10px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:0.5px;">620+ Free Web Apps</span>

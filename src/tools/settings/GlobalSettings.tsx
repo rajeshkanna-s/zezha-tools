@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useMemo, useState, useEffect, useCallback, Suspense } from 'react';
 import {
     Download,
     Upload,
@@ -41,8 +41,11 @@ import { useCustomTools } from '@/hooks/useCustomTools';
 import { useFavouriteTools } from '@/hooks/useFavouriteTools';
 import { useAppPreferences, type FontSize, type DateFormat, type ThemeMode } from '@/hooks/useAppPreferences';
 import { TOOL_DOMAINS } from '../ToolsDomainLanding';
-import { CloudBackupSection } from './CloudBackupSection';
 import { activityTracker } from '@/services/ActivityTracker';
+
+const CloudBackupSection = React.lazy(() =>
+    import('./CloudBackupSection').then((m) => ({ default: m.CloudBackupSection }))
+);
 import {
     getRecentFiles,
     clearRecentFiles,
@@ -1129,7 +1132,9 @@ export const GlobalSettings: React.FC<GlobalSettingsProps> = ({ onNavigateSectio
             {/* ═══════════════════════════════════════════════════════════
                 SECTION 7 — CLOUD BACKUP (Google Drive)
                ═══════════════════════════════════════════════════════════ */}
-            <CloudBackupSection />
+            <Suspense fallback={<div className="h-24 rounded-xl border border-slate-200/80 bg-white animate-pulse" />}>
+                <CloudBackupSection />
+            </Suspense>
 
             {/* ═══════════════════════════════════════════════════════════
                 SECTION 8 — KEYBOARD SHORTCUTS

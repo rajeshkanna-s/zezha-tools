@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Landmark } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { professionalTaxData } from './professionalTaxData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Landmark } from 'lucide-react';import { professionalTaxData } from './professionalTaxData';
 
 interface Props { onBack: () => void; }
 const fmt = (n: number) => '₹' + n.toLocaleString('en-IN');
@@ -24,11 +20,11 @@ export const RawDataProfTax: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof professionalTaxData[0]) => [r.sNo, r.state, fmt(r.monthlySlabFrom), r.monthlySlabTo ? fmt(r.monthlySlabTo) : 'Above', fmt(r.monthlyTax), fmt(r.maxAnnual), r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, State: r.state, 'Slab From': r.monthlySlabFrom, 'Slab To': r.monthlySlabTo || 'Above', 'Monthly Tax': r.monthlyTax, 'Max Annual': r.maxAnnual, Remarks: r.remarks })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Prof Tax'); XLSX.writeFile(wb, 'Professional_Tax_Rates.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Professional Tax — State-wise Rates', 14, 18);
         doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 25);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 30, styles: { fontSize: 7 }, headStyles: { fillColor: [168, 85, 247] } });

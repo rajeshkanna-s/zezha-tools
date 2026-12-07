@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, TrendingUp } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { costInflationIndexData } from './costInflationIndexData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, TrendingUp } from 'lucide-react';import { costInflationIndexData } from './costInflationIndexData';
 
 interface Props { onBack: () => void; }
 
@@ -21,8 +17,8 @@ export const RawDataCii: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof costInflationIndexData[0]) => [r.sNo, r.financialYear, r.assessmentYear, r.ciiValue, r.yoyChange, r.notification];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,'Financial Year':r.financialYear,'Assessment Year':r.assessmentYear,'CII Value':r.ciiValue,'YoY Change':r.yoyChange,Notification:r.notification}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CII'); XLSX.writeFile(wb, 'Cost_Inflation_Index.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF(); doc.setFontSize(14); doc.text('Cost Inflation Index (CII) — 2001-02 to 2025-26',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:8},headStyles:{fillColor:[79,70,229]}}); doc.save('Cost_Inflation_Index.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,'Financial Year':r.financialYear,'Assessment Year':r.assessmentYear,'CII Value':r.ciiValue,'YoY Change':r.yoyChange,Notification:r.notification}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CII'); XLSX.writeFile(wb, 'Cost_Inflation_Index.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF(); doc.setFontSize(14); doc.text('Cost Inflation Index (CII) — 2001-02 to 2025-26',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:8},headStyles:{fillColor:[79,70,229]}}); doc.save('Cost_Inflation_Index.pdf'); };
 
     return (
         <div className="max-w-[1000px] mx-auto space-y-6 animate-in fade-in duration-500">

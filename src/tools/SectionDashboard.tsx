@@ -1,6 +1,7 @@
 import React from 'react';
 import type { DashboardTool } from './dashboardData';
 import { useCustomTools } from '@/hooks/useCustomTools';
+import { prefetchTool } from '@/utils/lazyPrefetch';
 
 interface SectionDashboardProps {
     sectionId?: string;
@@ -27,6 +28,9 @@ export const SectionDashboard: React.FC<SectionDashboardProps> = ({ sectionId, t
                     <a
                         key={tool.id}
                         href={sectionId ? `/${sectionId}/${tool.id}` : `/${tool.id}`}
+                        onMouseEnter={() => prefetchTool(tool.id)}
+                        onFocus={() => prefetchTool(tool.id)}
+                        onTouchStart={() => prefetchTool(tool.id)}
                         onClick={(e) => {
                             e.preventDefault();
                             onSelectTool(tool.id);

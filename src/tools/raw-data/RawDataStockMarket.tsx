@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, TrendingUp } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { indianStockMarketData } from './indianStockMarketData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, TrendingUp } from 'lucide-react';import { indianStockMarketData } from './indianStockMarketData';
 import { useRawDataPagination, RawDataPaginationBar } from './RawDataPagination';
 
 interface Props { onBack: () => void; }
@@ -29,11 +25,11 @@ export const RawDataStockMarket: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'Company': r.company, 'Symbol': r.symbol, 'Index': r.index, 'Sector': r.sector, 'Market Cap': r.marketCap, 'Weight': r.weight })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Stocks'); XLSX.writeFile(wb, 'Indian_Stock_Market.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(16); doc.text('Indian Stock Market Indices', 14, 20);
         doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 8 }, headStyles: { fillColor: [16, 185, 129] } });

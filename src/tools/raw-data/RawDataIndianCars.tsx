@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Car } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { indianCarsData } from './indianCarsData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Car } from 'lucide-react';import { indianCarsData } from './indianCarsData';
 import { useRawDataPagination, RawDataPaginationBar } from './RawDataPagination';
 
 interface Props { onBack: () => void; }
@@ -54,7 +50,7 @@ export const RawDataIndianCars: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([allCols.join('\t'), ...filtered.map(r => allRow(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({
             '#': r.sNo, Make: r.make, Model: r.model, Variant: r.variant, Fuel: r.fuel,
             Transmission: r.transmission, Segment: r.segment, 'Engine CC': r.engineCC || 'EV',
@@ -66,7 +62,7 @@ export const RawDataIndianCars: React.FC<Props> = ({ onBack }) => {
         })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cars'); XLSX.writeFile(wb, 'Indian_Cars_Prices.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Indian Cars — Ex-Showroom & On-Road Prices', 14, 18);
         doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleDateString()} | ${filtered.length} models | Prices as of March 2026 | City: ${cityLabel[cityView]}`, 14, 25);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 30, styles: { fontSize: 6.5 }, headStyles: { fillColor: [79, 70, 229] } });

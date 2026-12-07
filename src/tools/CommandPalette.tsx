@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, X, ArrowRight, Command } from 'lucide-react';
 import { MENU_SECTIONS } from './ToolsSidebar';
-import { getToolMetadata } from '@/services/toolMetadata';
+import type { ToolMetadata } from '@/services/toolMetadata';
+import { useLazyToolMetadata } from '@/services/lazyToolMetadata';
 import { useCustomTools } from '@/hooks/useCustomTools';
 import { activityTracker } from '@/services/ActivityTracker';
 import { deduplicateSearchableTools, rankToolSearch } from './toolSearch';
+import { prefetchTool } from '@/utils/lazyPrefetch';
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -17,6 +19,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const { hiddenIds } = useCustomTools();
+  const { ready: metaReady, getMeta } = useLazyToolMetadata(isOpen);
 
   const allItems = useMemo(() => {
     const raw: {
@@ -26,7 +29,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
       sectionLabel: string;
       icon: React.FC<{ size?: number; className?: string }>;
       desc?: string;
-      meta?: ReturnType<typeof getToolMetadata>;
+      meta?: ToolMetadata;
       externalUrl?: string;
     }[] = [];
     for (const s of MENU_SECTIONS) {
@@ -34,7 +37,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
       if (s.items.length > 0) {
         for (const item of s.items) {
           if (hiddenIds.includes(item.id)) continue;
-          const meta = getToolMetadata(item.id);
+          const meta = getMeta(item.id);
           raw.push({
             id: item.id,
             label: item.label,
@@ -47,7 +50,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
           });
         }
       } else {
-        const meta = getToolMetadata(s.id);
+        const meta = getMeta(s.id);
         raw.push({
           id: s.id,
           label: s.label,
@@ -61,7 +64,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
       }
     }
     return deduplicateSearchableTools(raw);
-  }, [hiddenIds]);
+  }, [hiddenIds, metaReady, getMeta]);
 
   const results = useMemo(() => {
     const q = query.trim();
@@ -88,6 +91,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
   useEffect(() => {
     setActiveIdx(0);
   }, [query]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const top = results[activeIdx];
+    if (top && !top.externalUrl) prefetchTool(top.id);
+  }, [isOpen, results, activeIdx]);
 
   if (!isOpen) return null;
 
@@ -155,7 +164,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
                 <button
                   key={`${item.sectionId}-${item.id}`}
                   type="button"
-                  onMouseEnter={() => setActiveIdx(idx)}
+                  onMouseEnter={() => {
+                    setActiveIdx(idx);
+                    if (!item.externalUrl) prefetchTool(item.id);
+                  }}
                   onClick={() => {
                     onSelect(item.sectionId, item.id, item.externalUrl);
                     onClose();

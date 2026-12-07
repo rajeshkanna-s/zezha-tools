@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Receipt } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { gstRatesData } from './gstRatesFinderData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Receipt } from 'lucide-react';import { gstRatesData } from './gstRatesFinderData';
 
 interface Props { onBack: () => void; }
 
@@ -28,8 +24,8 @@ export const RawDataGstRates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof gstRatesData[0]) => [r.sNo, r.hsnSac, r.description, r.category, `${r.gstRate}%`, `${r.igst}%`, `${r.cgst}%`, `${r.sgst}%`, r.cessApplicable, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,'HSN/SAC':r.hsnSac,Description:r.description,Category:r.category,'GST Rate':r.gstRate,'IGST':r.igst,'CGST':r.cgst,'SGST':r.sgst,Cess:r.cessApplicable,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'GST_Rates'); XLSX.writeFile(wb, 'GST_Rate_Finder.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('GST Rate Finder — HSN/SAC-wise',14,18); doc.setFontSize(9); doc.text(`${filtered.length} entries | FY 2025-26`,14,25); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:30,styles:{fontSize:6.5},headStyles:{fillColor:[79,70,229]}}); doc.save('GST_Rate_Finder.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,'HSN/SAC':r.hsnSac,Description:r.description,Category:r.category,'GST Rate':r.gstRate,'IGST':r.igst,'CGST':r.cgst,'SGST':r.sgst,Cess:r.cessApplicable,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'GST_Rates'); XLSX.writeFile(wb, 'GST_Rate_Finder.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('GST Rate Finder — HSN/SAC-wise',14,18); doc.setFontSize(9); doc.text(`${filtered.length} entries | FY 2025-26`,14,25); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:30,styles:{fontSize:6.5},headStyles:{fillColor:[79,70,229]}}); doc.save('GST_Rate_Finder.pdf'); };
 
     const rateColor = (r: number) => r === 0 ? 'bg-emerald-100 text-emerald-800' : r <= 5 ? 'bg-blue-100 text-blue-800' : r <= 18 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800';
 

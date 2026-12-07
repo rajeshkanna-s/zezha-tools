@@ -1,46 +1,48 @@
 import React from 'react';
+import { lazyWithPrefetch, type PrefetchableComponent } from '@/utils/lazyPrefetch';
 
-const Lazy_ImagePhotoEditorStudio = React.lazy(() => import('./image-tools/ImagePhotoEditorStudio').then(m => ({ default: m.ImagePhotoEditorStudio })));
-const Lazy_ImageEffectsStudio = React.lazy(() => import('./image-tools/ImageEffectsStudio').then(m => ({ default: m.ImageEffectsStudio })));
-const Lazy_ImageConvertBatchStudio = React.lazy(() => import('./image-tools/ImageConvertBatchStudio').then(m => ({ default: m.ImageConvertBatchStudio })));
-const Lazy_ImageTransformStudio = React.lazy(() => import('./image-tools/ImageTransformStudio').then(m => ({ default: m.ImageTransformStudio })));
-const Lazy_ScreenshotMockupStudio = React.lazy(() => import('./image-tools/ScreenshotMockupStudio').then(m => ({ default: m.ScreenshotMockupStudio })));
-const Lazy_BackgroundRemoverStudio = React.lazy(() => import('./image-tools/BackgroundRemoverStudio').then(m => ({ default: m.BackgroundRemoverStudio })));
-const Lazy_ImageCombineViewerStudio = React.lazy(() => import('./image-tools/ImageCombineViewerStudio').then(m => ({ default: m.ImageCombineViewerStudio })));
-const Lazy_ImageMetadataColorStudio = React.lazy(() => import('./image-tools/ImageMetadataColorStudio').then(m => ({ default: m.ImageMetadataColorStudio })));
-const Lazy_ImageCreativeStudio = React.lazy(() => import('./image-tools/ImageCreativeStudio').then(m => ({ default: m.ImageCreativeStudio })));
-const Lazy_PdfViewerStudio = React.lazy(() => import('./pdf-tools/PdfViewerStudio').then(m => ({ default: m.PdfViewerStudio })));
-const Lazy_PdfTransformOpsStudio = React.lazy(() => import('./pdf-tools/PdfTransformOpsStudio').then(m => ({ default: m.PdfTransformOpsStudio })));
-const Lazy_PdfStampRedactStudio = React.lazy(() => import('./pdf-tools/PdfStampRedactStudio').then(m => ({ default: m.PdfStampRedactStudio })));
-const Lazy_PdfInspectSecurityStudio = React.lazy(() => import('./pdf-tools/PdfInspectSecurityStudio').then(m => ({ default: m.PdfInspectSecurityStudio })));
-const Lazy_PdfConvertExtractStudio = React.lazy(() => import('./pdf-tools/PdfConvertExtractStudio').then(m => ({ default: m.PdfConvertExtractStudio })));
-const Lazy_CsvDataStudio = React.lazy(() => import('./data-tools/CsvDataStudio').then(m => ({ default: m.CsvDataStudio })));
-const Lazy_JsonStatisticsStudio = React.lazy(() => import('./data-tools/JsonStatisticsStudio').then(m => ({ default: m.JsonStatisticsStudio })));
-const Lazy_EncodingJsonTransformStudio = React.lazy(() => import('./dev-toolkit/missing/EncodingJsonTransformStudio').then(m => ({ default: m.EncodingJsonTransformStudio })));
-const Lazy_UrlHttpGitStudio = React.lazy(() => import('./dev-toolkit/missing/UrlHttpGitStudio').then(m => ({ default: m.UrlHttpGitStudio })));
-const Lazy_SqlYamlXmlPlaygroundStudio = React.lazy(() => import('./dev-toolkit/missing/SqlYamlXmlPlaygroundStudio').then(m => ({ default: m.SqlYamlXmlPlaygroundStudio })));
-const Lazy_RegexNetReferenceStudio = React.lazy(() => import('./dev-toolkit/missing/RegexNetReferenceStudio').then(m => ({ default: m.RegexNetReferenceStudio })));
-const Lazy_MarkdownStudio = React.lazy(() => import('./text-tools/MarkdownStudio').then(m => ({ default: m.MarkdownStudio })));
-const Lazy_TextTransformAnalyzerStudio = React.lazy(() => import('./text-tools/TextTransformAnalyzerStudio').then(m => ({ default: m.TextTransformAnalyzerStudio })));
-const Lazy_ColorCssGeneratorStudio = React.lazy(() => import('./design-tools/ColorCssGeneratorStudio').then(m => ({ default: m.ColorCssGeneratorStudio })));
-const Lazy_TypographySvgLayoutStudio = React.lazy(() => import('./design-tools/TypographySvgLayoutStudio').then(m => ({ default: m.TypographySvgLayoutStudio })));
-const Lazy_FileArchiveHexStudio = React.lazy(() => import('./file-tools/FileArchiveHexStudio').then(m => ({ default: m.FileArchiveHexStudio })));
-const Lazy_MathScienceUnitStudio = React.lazy(() => import('./utilities-extra/MathScienceUnitStudio').then(m => ({ default: m.MathScienceUnitStudio })));
-const Lazy_TimeFinanceQrStudio = React.lazy(() => import('./utilities-extra/TimeFinanceQrStudio').then(m => ({ default: m.TimeFinanceQrStudio })));
-const Lazy_BusinessSuiteStudio = React.lazy(() => import('./business-tools/BusinessSuiteStudio').then(m => ({ default: m.BusinessSuiteStudio })));
-const Lazy_SocialMediaStudio = React.lazy(() => import('./social-tools/SocialMediaStudio').then(m => ({ default: m.SocialMediaStudio })));
-const Lazy_SecurityCryptoStudio = React.lazy(() => import('./security-tools/SecurityCryptoStudio').then(m => ({ default: m.SecurityCryptoStudio })));
-const Lazy_AudioToolsStudio = React.lazy(() => import('./media-tools/AudioToolsStudio').then(m => ({ default: m.AudioToolsStudio })));
-const Lazy_ToneGeneratorStudio = React.lazy(() => import('./media-tools/ToneGeneratorStudio').then(m => ({ default: m.ToneGeneratorStudio })));
-const Lazy_VideoGifRecorderStudio = React.lazy(() => import('./media-tools/VideoGifRecorderStudio').then(m => ({ default: m.VideoGifRecorderStudio })));
-const Lazy_LatexEditorTool = React.lazy(() => import('./pdf-tools/LatexEditorTool').then(m => ({ default: m.LatexEditorTool })));
+const Lazy_ImagePhotoEditorStudio = lazyWithPrefetch(() => import('./image-tools/ImagePhotoEditorStudio').then(m => ({ default: m.ImagePhotoEditorStudio })));
+const Lazy_ImageEffectsStudio = lazyWithPrefetch(() => import('./image-tools/ImageEffectsStudio').then(m => ({ default: m.ImageEffectsStudio })));
+const Lazy_ImageConvertBatchStudio = lazyWithPrefetch(() => import('./image-tools/ImageConvertBatchStudio').then(m => ({ default: m.ImageConvertBatchStudio })));
+const Lazy_ImageTransformStudio = lazyWithPrefetch(() => import('./image-tools/ImageTransformStudio').then(m => ({ default: m.ImageTransformStudio })));
+const Lazy_ScreenshotMockupStudio = lazyWithPrefetch(() => import('./image-tools/ScreenshotMockupStudio').then(m => ({ default: m.ScreenshotMockupStudio })));
+const Lazy_BackgroundRemoverStudio = lazyWithPrefetch(() => import('./image-tools/BackgroundRemoverStudio').then(m => ({ default: m.BackgroundRemoverStudio })));
+const Lazy_ImageCombineViewerStudio = lazyWithPrefetch(() => import('./image-tools/ImageCombineViewerStudio').then(m => ({ default: m.ImageCombineViewerStudio })));
+const Lazy_ImageMetadataColorStudio = lazyWithPrefetch(() => import('./image-tools/ImageMetadataColorStudio').then(m => ({ default: m.ImageMetadataColorStudio })));
+const Lazy_ImageCreativeStudio = lazyWithPrefetch(() => import('./image-tools/ImageCreativeStudio').then(m => ({ default: m.ImageCreativeStudio })));
+const Lazy_PdfViewerStudio = lazyWithPrefetch(() => import('./pdf-tools/PdfViewerStudio').then(m => ({ default: m.PdfViewerStudio })));
+const Lazy_PdfTransformOpsStudio = lazyWithPrefetch(() => import('./pdf-tools/PdfTransformOpsStudio').then(m => ({ default: m.PdfTransformOpsStudio })));
+const Lazy_PdfStampRedactStudio = lazyWithPrefetch(() => import('./pdf-tools/PdfStampRedactStudio').then(m => ({ default: m.PdfStampRedactStudio })));
+const Lazy_PdfInspectSecurityStudio = lazyWithPrefetch(() => import('./pdf-tools/PdfInspectSecurityStudio').then(m => ({ default: m.PdfInspectSecurityStudio })));
+const Lazy_PdfConvertExtractStudio = lazyWithPrefetch(() => import('./pdf-tools/PdfConvertExtractStudio').then(m => ({ default: m.PdfConvertExtractStudio })));
+const Lazy_CsvDataStudio = lazyWithPrefetch(() => import('./data-tools/CsvDataStudio').then(m => ({ default: m.CsvDataStudio })));
+const Lazy_JsonStatisticsStudio = lazyWithPrefetch(() => import('./data-tools/JsonStatisticsStudio').then(m => ({ default: m.JsonStatisticsStudio })));
+const Lazy_EncodingJsonTransformStudio = lazyWithPrefetch(() => import('./dev-toolkit/missing/EncodingJsonTransformStudio').then(m => ({ default: m.EncodingJsonTransformStudio })));
+const Lazy_UrlHttpGitStudio = lazyWithPrefetch(() => import('./dev-toolkit/missing/UrlHttpGitStudio').then(m => ({ default: m.UrlHttpGitStudio })));
+const Lazy_SqlYamlXmlPlaygroundStudio = lazyWithPrefetch(() => import('./dev-toolkit/missing/SqlYamlXmlPlaygroundStudio').then(m => ({ default: m.SqlYamlXmlPlaygroundStudio })));
+const Lazy_RegexNetReferenceStudio = lazyWithPrefetch(() => import('./dev-toolkit/missing/RegexNetReferenceStudio').then(m => ({ default: m.RegexNetReferenceStudio })));
+const Lazy_MarkdownStudio = lazyWithPrefetch(() => import('./text-tools/MarkdownStudio').then(m => ({ default: m.MarkdownStudio })));
+const Lazy_TextTransformAnalyzerStudio = lazyWithPrefetch(() => import('./text-tools/TextTransformAnalyzerStudio').then(m => ({ default: m.TextTransformAnalyzerStudio })));
+const Lazy_ColorCssGeneratorStudio = lazyWithPrefetch(() => import('./design-tools/ColorCssGeneratorStudio').then(m => ({ default: m.ColorCssGeneratorStudio })));
+const Lazy_TypographySvgLayoutStudio = lazyWithPrefetch(() => import('./design-tools/TypographySvgLayoutStudio').then(m => ({ default: m.TypographySvgLayoutStudio })));
+const Lazy_FileArchiveHexStudio = lazyWithPrefetch(() => import('./file-tools/FileArchiveHexStudio').then(m => ({ default: m.FileArchiveHexStudio })));
+const Lazy_MathScienceUnitStudio = lazyWithPrefetch(() => import('./utilities-extra/MathScienceUnitStudio').then(m => ({ default: m.MathScienceUnitStudio })));
+const Lazy_TimeFinanceQrStudio = lazyWithPrefetch(() => import('./utilities-extra/TimeFinanceQrStudio').then(m => ({ default: m.TimeFinanceQrStudio })));
+const Lazy_BusinessSuiteStudio = lazyWithPrefetch(() => import('./business-tools/BusinessSuiteStudio').then(m => ({ default: m.BusinessSuiteStudio })));
+const Lazy_SocialMediaStudio = lazyWithPrefetch(() => import('./social-tools/SocialMediaStudio').then(m => ({ default: m.SocialMediaStudio })));
+const Lazy_SecurityCryptoStudio = lazyWithPrefetch(() => import('./security-tools/SecurityCryptoStudio').then(m => ({ default: m.SecurityCryptoStudio })));
+const Lazy_AudioToolsStudio = lazyWithPrefetch(() => import('./media-tools/AudioToolsStudio').then(m => ({ default: m.AudioToolsStudio })));
+const Lazy_ToneGeneratorStudio = lazyWithPrefetch(() => import('./media-tools/ToneGeneratorStudio').then(m => ({ default: m.ToneGeneratorStudio })));
+const Lazy_VideoGifRecorderStudio = lazyWithPrefetch(() => import('./media-tools/VideoGifRecorderStudio').then(m => ({ default: m.VideoGifRecorderStudio })));
+const Lazy_LatexEditorTool = lazyWithPrefetch(() => import('./pdf-tools/LatexEditorTool').then(m => ({ default: m.LatexEditorTool })));
 
 function withPreset<P extends { preset?: any }>(
-  Comp: React.LazyExoticComponent<React.ComponentType<P>>,
+  Comp: PrefetchableComponent<React.ComponentType<P>>,
   preset: string
-): React.FC {
-  const Wrapped: React.FC = () => <Comp {...({ preset } as P)} />;
+): React.FC & { prefetch?: () => void } {
+  const Wrapped: React.FC & { prefetch?: () => void } = () => <Comp {...({ preset } as P)} />;
   Wrapped.displayName = `Tool(${preset})`;
+  Wrapped.prefetch = Comp.prefetch;
   return Wrapped;
 }
 

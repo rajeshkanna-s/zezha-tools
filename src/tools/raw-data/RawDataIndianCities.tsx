@@ -2,11 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
     ArrowLeft, Search, Copy, CheckCircle2,
     Database, TableProperties, Building2, MapPin
-} from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { indianCitiesData } from './indianCitiesData';
+} from 'lucide-react';import { indianCitiesData } from './indianCitiesData';
 import { useRawDataPagination, RawDataPaginationBar } from './RawDataPagination';
 
 interface RawDataIndianCitiesProps {
@@ -49,7 +45,7 @@ export const RawDataIndianCities: React.FC<RawDataIndianCitiesProps> = ({ onBack
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const handleDownloadExcel = () => {
+    const handleDownloadExcel = async () => { const XLSX = await import('xlsx');
         const worksheet = XLSX.utils.json_to_sheet(filteredData.map(row => ({
             'City': row.city,
             'State / Union Territory': row.stateOrUt,
@@ -63,7 +59,7 @@ export const RawDataIndianCities: React.FC<RawDataIndianCitiesProps> = ({ onBack
         XLSX.writeFile(workbook, "Indian_Cities.xlsx");
     };
 
-    const handleDownloadPDF = () => {
+    const handleDownloadPDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF();
 
         doc.setFontSize(18);

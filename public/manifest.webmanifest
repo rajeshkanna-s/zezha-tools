@@ -11,6 +11,12 @@
   "categories": ["utilities", "productivity", "developer", "finance"],
   "icons": [
     {
+      "src": "/zezha-logo-128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",

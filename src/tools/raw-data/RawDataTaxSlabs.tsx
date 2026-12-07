@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Scale } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { indiaTaxSlabsData } from './indiaTaxSlabsData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Scale } from 'lucide-react';import { indiaTaxSlabsData } from './indiaTaxSlabsData';
 
 interface Props { onBack: () => void; }
 const fmt = (n: number | null) => n === null ? 'Above' : `₹${n.toLocaleString('en-IN')}`;
@@ -26,11 +22,11 @@ export const RawDataTaxSlabs: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'Assessment Year': r.assessmentYear, 'Regime': r.regime, 'Slab From': r.slabFrom, 'Slab To': r.slabTo || 'Above', 'Rate': r.rate, 'Surcharge': r.surcharge, 'Cess': r.cess })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Tax Slabs'); XLSX.writeFile(wb, 'India_Tax_Slabs.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(16); doc.text('India Tax Slabs (Historical)', 14, 20);
         doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 8 }, headStyles: { fillColor: [234, 88, 12] } });

@@ -5,8 +5,6 @@ import {
     Plus, Trash2, Edit2, CheckCircle2, AlertCircle, Download,
     ChevronRight, Heart
 } from 'lucide-react';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 
 const OCCASIONS = [
     'Birthday', 'Anniversary', 'Diwali', 'Eid', 'Christmas',
@@ -152,7 +150,11 @@ export const GiftBudgetPlannerPage: React.FC = () => {
     const maxMonthValue = Math.max(...monthlyBreakdown.months, 1);
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-    const downloadReport = () => {
+    const downloadReport = async () => {
+        const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+            import('jspdf'),
+            import('jspdf-autotable'),
+        ]);
         const doc = new jsPDF();
 
         doc.setFontSize(20);

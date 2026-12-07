@@ -1,161 +1,167 @@
 import React, { useState, useRef, useEffect, Suspense } from 'react';
-import { Menu, ArrowLeft, LayoutGrid, Image as ImageIcon, Video, ArrowUpRight, Receipt, ExternalLink, Brain, Search } from 'lucide-react';
+import { Menu, ArrowLeft, Receipt, ExternalLink, Brain, Search } from 'lucide-react';
 import { ToolsLayout } from './ToolsLayout';
 import { ToolsSidebar, MENU_SECTIONS } from './ToolsSidebar';
 import { useCustomTools } from '@/hooks/useCustomTools';
 import { useAppPreferences } from '@/hooks/useAppPreferences';
 import { activityTracker } from '@/services/ActivityTracker';
-import { ToolsHome } from './ToolsHome';
-import { SectionDashboard } from './SectionDashboard';
-import { ToolsDomainLanding, TOOL_DOMAINS } from './ToolsDomainLanding';
-import { CommandPalette } from './CommandPalette';
 import { EXTRA_TOOL_COMPONENTS } from './extraToolRegistry';
+import { useLazyToolMetadata } from '@/services/lazyToolMetadata';
 import {
-  CONVERTORS_TOOLS, BUSINESS_TAX_TOOLS, LOANS_EMI_TOOLS, INVESTMENTS_TOOLS, UTILITIES_TOOLS, DEV_TOOLKIT_TOOLS, RAW_DATA_TOOLS,
-  IMAGE_TOOLS, MEDIA_TOOLS, DATA_TOOLS, TEXT_TOOLS, DESIGN_TOOLS, FILE_TOOLS, BUSINESS_TOOLS, SOCIAL_TOOLS, SECURITY_TOOLS,
-} from './dashboardData';
-import { getToolMetadata } from '@/services/toolMetadata';
+  lazyWithPrefetch,
+  registerToolPrefetch,
+  registerSectionPrefetch,
+  registerCommandPalettePrefetch,
+  prefetchCommandPalette,
+  type PrefetchableComponent,
+} from '@/utils/lazyPrefetch';
 
-const LifeDecisionSimulatorPage = React.lazy(() => import('./life-decision/LifeDecisionSimulatorPage').then(m => ({ default: m.LifeDecisionSimulatorPage })));
+const ToolsHome = lazyWithPrefetch(() => import('./ToolsHome').then(m => ({ default: m.ToolsHome })));
+if (typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '/home')) {
+  ToolsHome.prefetch?.();
+}
+const LazySectionView = lazyWithPrefetch(() => import('./LazySectionView').then(m => ({ default: m.LazySectionView })));
+const CommandPalette = lazyWithPrefetch(() => import('./CommandPalette').then(m => ({ default: m.CommandPalette })));
 
-const StartupNameCheckerPage = React.lazy(() => import('./startup-name-checker/StartupNameCheckerPage').then(m => ({ default: m.StartupNameCheckerPage })));
-const GiftBudgetPlannerPage = React.lazy(() => import('./gift-budget-planner/GiftBudgetPlannerPage').then(m => ({ default: m.GiftBudgetPlannerPage })));
-const RentVsBuyCalculatorPage = React.lazy(() => import('./rent-vs-buy-calculator/RentVsBuyCalculatorPage').then(m => ({ default: m.RentVsBuyCalculatorPage })));
-const MarriageBudgetPlannerPage = React.lazy(() => import('./marriage-budget-planner/MarriageBudgetPlannerPage').then(m => ({ default: m.MarriageBudgetPlannerPage })));
-const UnitConverterPage = React.lazy(() => import('./unit-converter/UnitConverterPage').then(m => ({ default: m.UnitConverterPage })));
-const LogoCreatorPage = React.lazy(() => import('./logo/LogoCreator').then(m => ({ default: m.LogoCreator })));
-const EventPageCreatorPage = React.lazy(() => import('./eventpage/EventPageCreator').then(m => ({ default: m.EventPageCreator })));
-const InvitationCreatorPage = React.lazy(() => import('./invitation/InvitationCreator').then(m => ({ default: m.InvitationCreator })));
+const LifeDecisionSimulatorPage = lazyWithPrefetch(() => import('./life-decision/LifeDecisionSimulatorPage').then(m => ({ default: m.LifeDecisionSimulatorPage })));
 
-const SubscriptionOptimizerPage = React.lazy(() => import('./subscription-optimizer/SubscriptionOptimizerPage').then(m => ({ default: m.SubscriptionOptimizerPage })));
-const DecisionMatrixPage = React.lazy(() => import('./decision-matrix/DecisionMatrixPage').then(m => ({ default: m.DecisionMatrixPage })));
-const TimeBoxerPage = React.lazy(() => import('./time-boxer/TimeBoxerPage').then(m => ({ default: m.TimeBoxerPage })));
-const FireCalculatorPage = React.lazy(() => import('./fire-calculator/FireCalculatorPage').then(m => ({ default: m.FireCalculatorPage })));
-const FitnessPlannerPage = React.lazy(() => import('./fitness-planner/FitnessPlannerPage').then(m => ({ default: m.FitnessPlannerPage })));
-const BodyFatCalculatorPage = React.lazy(() => import('./body-fat-calculator/BodyFatCalculatorPage').then(m => ({ default: m.BodyFatCalculatorPage })));
+const StartupNameCheckerPage = lazyWithPrefetch(() => import('./startup-name-checker/StartupNameCheckerPage').then(m => ({ default: m.StartupNameCheckerPage })));
+const GiftBudgetPlannerPage = lazyWithPrefetch(() => import('./gift-budget-planner/GiftBudgetPlannerPage').then(m => ({ default: m.GiftBudgetPlannerPage })));
+const RentVsBuyCalculatorPage = lazyWithPrefetch(() => import('./rent-vs-buy-calculator/RentVsBuyCalculatorPage').then(m => ({ default: m.RentVsBuyCalculatorPage })));
+const MarriageBudgetPlannerPage = lazyWithPrefetch(() => import('./marriage-budget-planner/MarriageBudgetPlannerPage').then(m => ({ default: m.MarriageBudgetPlannerPage })));
+const UnitConverterPage = lazyWithPrefetch(() => import('./unit-converter/UnitConverterPage').then(m => ({ default: m.UnitConverterPage })));
+const LogoCreatorPage = lazyWithPrefetch(() => import('./logo/LogoCreator').then(m => ({ default: m.LogoCreator })));
+const EventPageCreatorPage = lazyWithPrefetch(() => import('./eventpage/EventPageCreator').then(m => ({ default: m.EventPageCreator })));
+const InvitationCreatorPage = lazyWithPrefetch(() => import('./invitation/InvitationCreator').then(m => ({ default: m.InvitationCreator })));
 
-const ImageSearchDownloader = React.lazy(() => import('../APIs/getImages'));
-const VideoSearchDownloader = React.lazy(() => import('../APIs/getVideo'));
+const SubscriptionOptimizerPage = lazyWithPrefetch(() => import('./subscription-optimizer/SubscriptionOptimizerPage').then(m => ({ default: m.SubscriptionOptimizerPage })));
+const DecisionMatrixPage = lazyWithPrefetch(() => import('./decision-matrix/DecisionMatrixPage').then(m => ({ default: m.DecisionMatrixPage })));
+const TimeBoxerPage = lazyWithPrefetch(() => import('./time-boxer/TimeBoxerPage').then(m => ({ default: m.TimeBoxerPage })));
+const FireCalculatorPage = lazyWithPrefetch(() => import('./fire-calculator/FireCalculatorPage').then(m => ({ default: m.FireCalculatorPage })));
+const FitnessPlannerPage = lazyWithPrefetch(() => import('./fitness-planner/FitnessPlannerPage').then(m => ({ default: m.FitnessPlannerPage })));
+const BodyFatCalculatorPage = lazyWithPrefetch(() => import('./body-fat-calculator/BodyFatCalculatorPage').then(m => ({ default: m.BodyFatCalculatorPage })));
+
+const ImageSearchDownloader = lazyWithPrefetch(() => import('../APIs/getImages'));
+const VideoSearchDownloader = lazyWithPrefetch(() => import('../APIs/getVideo'));
 
 // Govt Scheme Finder & Products (Lazy Loaded — avoids bundling 600KB+ scheme DBs into initial load)
-const GovtSchemeFinder = React.lazy(() => import('./govt-schemes/GovtSchemeFinder').then(m => ({ default: m.GovtSchemeFinder })));
-const ProductsPage = React.lazy(() => import('./ProductsPage').then(m => ({ default: m.ProductsPage })));
+const GovtSchemeFinder = lazyWithPrefetch(() => import('./govt-schemes/GovtSchemeFinder').then(m => ({ default: m.GovtSchemeFinder })));
+const ProductsPage = lazyWithPrefetch(() => import('./ProductsPage').then(m => ({ default: m.ProductsPage })));
 
 // Convertors (Lazy Loaded)
-const ImageToPdf = React.lazy(() => import('./ImageToPdf').then(m => ({ default: m.ImageToPdf })));
-const CompressPdf = React.lazy(() => import('./CompressPdf').then(m => ({ default: m.CompressPdf })));
-const CompressImage = React.lazy(() => import('./CompressImage').then(m => ({ default: m.CompressImage })));
-const MergePdf = React.lazy(() => import('./MergePdf').then(m => ({ default: m.MergePdf })));
-const PdfToImage = React.lazy(() => import('./PdfToImage').then(m => ({ default: m.PdfToImage })));
-const WordToPdf = React.lazy(() => import('./WordToPdf').then(m => ({ default: m.WordToPdf })));
-const ImageToText = React.lazy(() => import('./ImageToText').then(m => ({ default: m.ImageToText })));
-const SplitPdf = React.lazy(() => import('./SplitPdf').then(m => ({ default: m.SplitPdf })));
-const OrganizePdf = React.lazy(() => import('./OrganizePdf').then(m => ({ default: m.OrganizePdf })));
-const HtmlToPdf = React.lazy(() => import('./HtmlToPdf').then(m => ({ default: m.HtmlToPdf })));
-const CropPdf = React.lazy(() => import('./CropPdf').then(m => ({ default: m.CropPdf })));
-const DeletePdfPages = React.lazy(() => import('./DeletePdfPages').then(m => ({ default: m.DeletePdfPages })));
-const EditPdf = React.lazy(() => import('./EditPdf').then(m => ({ default: m.EditPdf })));
+const ImageToPdf = lazyWithPrefetch(() => import('./ImageToPdf').then(m => ({ default: m.ImageToPdf })));
+const CompressPdf = lazyWithPrefetch(() => import('./CompressPdf').then(m => ({ default: m.CompressPdf })));
+const CompressImage = lazyWithPrefetch(() => import('./CompressImage').then(m => ({ default: m.CompressImage })));
+const MergePdf = lazyWithPrefetch(() => import('./MergePdf').then(m => ({ default: m.MergePdf })));
+const PdfToImage = lazyWithPrefetch(() => import('./PdfToImage').then(m => ({ default: m.PdfToImage })));
+const WordToPdf = lazyWithPrefetch(() => import('./WordToPdf').then(m => ({ default: m.WordToPdf })));
+const ImageToText = lazyWithPrefetch(() => import('./ImageToText').then(m => ({ default: m.ImageToText })));
+const SplitPdf = lazyWithPrefetch(() => import('./SplitPdf').then(m => ({ default: m.SplitPdf })));
+const OrganizePdf = lazyWithPrefetch(() => import('./OrganizePdf').then(m => ({ default: m.OrganizePdf })));
+const HtmlToPdf = lazyWithPrefetch(() => import('./HtmlToPdf').then(m => ({ default: m.HtmlToPdf })));
+const CropPdf = lazyWithPrefetch(() => import('./CropPdf').then(m => ({ default: m.CropPdf })));
+const DeletePdfPages = lazyWithPrefetch(() => import('./DeletePdfPages').then(m => ({ default: m.DeletePdfPages })));
+const EditPdf = lazyWithPrefetch(() => import('./EditPdf').then(m => ({ default: m.EditPdf })));
 
 // Calculators (Lazy Loaded — keeps 1.5MB vendor-charts & calculator chunks out of initial load)
-const CurrencyCalculator = React.lazy(() => import('./calculators/CurrencyCalculator').then(m => ({ default: m.CurrencyCalculator })));
-const EmiCalculator = React.lazy(() => import('./calculators/EmiCalculator').then(m => ({ default: m.EmiCalculator })));
-const DobCalculator = React.lazy(() => import('./calculators/DobCalculator').then(m => ({ default: m.DobCalculator })));
-const FdCalculator = React.lazy(() => import('./calculators/FdCalculator').then(m => ({ default: m.FdCalculator })));
-const FindDayCalculator = React.lazy(() => import('./calculators/FindDayCalculator').then(m => ({ default: m.FindDayCalculator })));
-const LoanCalculator = React.lazy(() => import('./calculators/LoanCalculator').then(m => ({ default: m.LoanCalculator })));
-const LoanCompareCalculator = React.lazy(() => import('./calculators/LoanCompareCalculator').then(m => ({ default: m.LoanCompareCalculator })));
-const PercentageCalculator = React.lazy(() => import('./calculators/PercentageCalculator').then(m => ({ default: m.PercentageCalculator })));
-const OldRegimeTaxCalculator = React.lazy(() => import('./calculators/OldRegimeTaxCalculator').then(m => ({ default: m.OldRegimeTaxCalculator })));
-const NewRegimeTaxCalculator = React.lazy(() => import('./calculators/NewRegimeTaxCalculator').then(m => ({ default: m.NewRegimeTaxCalculator })));
-const TaxCompareCalculator = React.lazy(() => import('./calculators/TaxCompareCalculator').then(m => ({ default: m.TaxCompareCalculator })));
-const RdCalculator = React.lazy(() => import('./calculators/RdCalculator').then(m => ({ default: m.RdCalculator })));
-const SipCalculator = React.lazy(() => import('./calculators/SipCalculator').then(m => ({ default: m.SipCalculator })));
-const PreciousMetalsCalculator = React.lazy(() => import('./calculators/PreciousMetalsCalculator').then(m => ({ default: m.PreciousMetalsCalculator })));
-const TdsCalculator = React.lazy(() => import('./calculators/TdsCalculator').then(m => ({ default: m.TdsCalculator })));
-const ValueOfPercentageCalculator = React.lazy(() => import('./calculators/ValueOfPercentageCalculator').then(m => ({ default: m.ValueOfPercentageCalculator })));
-const ProfitLossCalculator = React.lazy(() => import('./calculators/ProfitLossCalculator').then(m => ({ default: m.ProfitLossCalculator })));
-const RoiCalculator = React.lazy(() => import('./calculators/RoiCalculator').then(m => ({ default: m.RoiCalculator })));
-const BreakEvenCalculator = React.lazy(() => import('./calculators/BreakEvenCalculator').then(m => ({ default: m.BreakEvenCalculator })));
-const BusinessValuationCalculator = React.lazy(() => import('./calculators/BusinessValuationCalculator').then(m => ({ default: m.BusinessValuationCalculator })));
-const IncomeTaxEstimator = React.lazy(() => import('./calculators/IncomeTaxEstimator').then(m => ({ default: m.IncomeTaxEstimator })));
-const GstVatCalculator = React.lazy(() => import('./calculators/GstVatCalculator').then(m => ({ default: m.GstVatCalculator })));
-const DtiCalculator = React.lazy(() => import('./calculators/DtiCalculator').then(m => ({ default: m.DtiCalculator })));
-const LtvCalculator = React.lazy(() => import('./calculators/LtvCalculator').then(m => ({ default: m.LtvCalculator })));
-const StandardCalculator = React.lazy(() => import('./calculators/StandardCalculator').then(m => ({ default: m.StandardCalculator })));
+const CurrencyCalculator = lazyWithPrefetch(() => import('./calculators/CurrencyCalculator').then(m => ({ default: m.CurrencyCalculator })));
+const EmiCalculator = lazyWithPrefetch(() => import('./calculators/EmiCalculator').then(m => ({ default: m.EmiCalculator })));
+const DobCalculator = lazyWithPrefetch(() => import('./calculators/DobCalculator').then(m => ({ default: m.DobCalculator })));
+const FdCalculator = lazyWithPrefetch(() => import('./calculators/FdCalculator').then(m => ({ default: m.FdCalculator })));
+const FindDayCalculator = lazyWithPrefetch(() => import('./calculators/FindDayCalculator').then(m => ({ default: m.FindDayCalculator })));
+const LoanCalculator = lazyWithPrefetch(() => import('./calculators/LoanCalculator').then(m => ({ default: m.LoanCalculator })));
+const LoanCompareCalculator = lazyWithPrefetch(() => import('./calculators/LoanCompareCalculator').then(m => ({ default: m.LoanCompareCalculator })));
+const PercentageCalculator = lazyWithPrefetch(() => import('./calculators/PercentageCalculator').then(m => ({ default: m.PercentageCalculator })));
+const OldRegimeTaxCalculator = lazyWithPrefetch(() => import('./calculators/OldRegimeTaxCalculator').then(m => ({ default: m.OldRegimeTaxCalculator })));
+const NewRegimeTaxCalculator = lazyWithPrefetch(() => import('./calculators/NewRegimeTaxCalculator').then(m => ({ default: m.NewRegimeTaxCalculator })));
+const TaxCompareCalculator = lazyWithPrefetch(() => import('./calculators/TaxCompareCalculator').then(m => ({ default: m.TaxCompareCalculator })));
+const RdCalculator = lazyWithPrefetch(() => import('./calculators/RdCalculator').then(m => ({ default: m.RdCalculator })));
+const SipCalculator = lazyWithPrefetch(() => import('./calculators/SipCalculator').then(m => ({ default: m.SipCalculator })));
+const PreciousMetalsCalculator = lazyWithPrefetch(() => import('./calculators/PreciousMetalsCalculator').then(m => ({ default: m.PreciousMetalsCalculator })));
+const TdsCalculator = lazyWithPrefetch(() => import('./calculators/TdsCalculator').then(m => ({ default: m.TdsCalculator })));
+const ValueOfPercentageCalculator = lazyWithPrefetch(() => import('./calculators/ValueOfPercentageCalculator').then(m => ({ default: m.ValueOfPercentageCalculator })));
+const ProfitLossCalculator = lazyWithPrefetch(() => import('./calculators/ProfitLossCalculator').then(m => ({ default: m.ProfitLossCalculator })));
+const RoiCalculator = lazyWithPrefetch(() => import('./calculators/RoiCalculator').then(m => ({ default: m.RoiCalculator })));
+const BreakEvenCalculator = lazyWithPrefetch(() => import('./calculators/BreakEvenCalculator').then(m => ({ default: m.BreakEvenCalculator })));
+const BusinessValuationCalculator = lazyWithPrefetch(() => import('./calculators/BusinessValuationCalculator').then(m => ({ default: m.BusinessValuationCalculator })));
+const IncomeTaxEstimator = lazyWithPrefetch(() => import('./calculators/IncomeTaxEstimator').then(m => ({ default: m.IncomeTaxEstimator })));
+const GstVatCalculator = lazyWithPrefetch(() => import('./calculators/GstVatCalculator').then(m => ({ default: m.GstVatCalculator })));
+const DtiCalculator = lazyWithPrefetch(() => import('./calculators/DtiCalculator').then(m => ({ default: m.DtiCalculator })));
+const LtvCalculator = lazyWithPrefetch(() => import('./calculators/LtvCalculator').then(m => ({ default: m.LtvCalculator })));
+const StandardCalculator = lazyWithPrefetch(() => import('./calculators/StandardCalculator').then(m => ({ default: m.StandardCalculator })));
 
 // Global Settings, Profile & Static Portal Pages (Lazy Loaded)
-const GlobalSettings = React.lazy(() => import('./settings/GlobalSettings').then(m => ({ default: m.GlobalSettings })));
-const ContactPage = React.lazy(() => import('./pages/ContactPage').then(m => ({ default: m.ContactPage })));
-const PrivacyCenterPage = React.lazy(() => import('./pages/PrivacyCenterPage').then(m => ({ default: m.PrivacyCenterPage })));
-const CareerPage = React.lazy(() => import('./pages/CareerPage').then(m => ({ default: m.CareerPage })));
-const RecentHistoryPage = React.lazy(() => import('./pages/RecentHistoryPage').then(m => ({ default: m.RecentHistoryPage })));
+const GlobalSettings = lazyWithPrefetch(() => import('./settings/GlobalSettings').then(m => ({ default: m.GlobalSettings })));
+const ContactPage = lazyWithPrefetch(() => import('./pages/ContactPage').then(m => ({ default: m.ContactPage })));
+const PrivacyCenterPage = lazyWithPrefetch(() => import('./pages/PrivacyCenterPage').then(m => ({ default: m.PrivacyCenterPage })));
+const CareerPage = lazyWithPrefetch(() => import('./pages/CareerPage').then(m => ({ default: m.CareerPage })));
+const RecentHistoryPage = lazyWithPrefetch(() => import('./pages/RecentHistoryPage').then(m => ({ default: m.RecentHistoryPage })));
 import { recordRecentFile } from '@/services/recentFilesStore';
 import { isChunkLoadError, recoverFromStaleChunk } from '@/utils/chunkRecovery';
-import type { DashboardTool } from './dashboardData';
 
 // Developer Toolkit (Lazy Loaded)
-const JsonFormatter = React.lazy(() => import('./dev-toolkit/JsonFormatter').then(m => ({ default: m.JsonFormatter })));
-const JsonMinifier = React.lazy(() => import('./dev-toolkit/JsonMinifier').then(m => ({ default: m.JsonMinifier })));
-const JsonValidator = React.lazy(() => import('./dev-toolkit/JsonValidator').then(m => ({ default: m.JsonValidator })));
-const JsonComparator = React.lazy(() => import('./dev-toolkit/JsonComparator').then(m => ({ default: m.JsonComparator })));
-const JsonToCsv = React.lazy(() => import('./dev-toolkit/JsonToCsv').then(m => ({ default: m.JsonToCsv })));
-const JsonToXml = React.lazy(() => import('./dev-toolkit/JsonToXml').then(m => ({ default: m.JsonToXml })));
-const JsonPathFinder = React.lazy(() => import('./dev-toolkit/JsonPathFinder').then(m => ({ default: m.JsonPathFinder })));
-const JsonFlattener = React.lazy(() => import('./dev-toolkit/JsonFlattener').then(m => ({ default: m.JsonFlattener })));
-const TextDiffChecker = React.lazy(() => import('./dev-toolkit/TextDiffChecker').then(m => ({ default: m.TextDiffChecker })));
-const CodeDiffChecker = React.lazy(() => import('./dev-toolkit/CodeDiffChecker').then(m => ({ default: m.CodeDiffChecker })));
-const FileContentComparator = React.lazy(() => import('./dev-toolkit/FileContentComparator').then(m => ({ default: m.FileContentComparator })));
-const DuplicateLineFinder = React.lazy(() => import('./dev-toolkit/DuplicateLineFinder').then(m => ({ default: m.DuplicateLineFinder })));
-const WordFrequencyCounter = React.lazy(() => import('./dev-toolkit/WordFrequencyCounter').then(m => ({ default: m.WordFrequencyCounter })));
-const Base64Tool = React.lazy(() => import('./dev-toolkit/Base64Tool').then(m => ({ default: m.Base64Tool })));
-const JwtDecoder = React.lazy(() => import('./dev-toolkit/JwtDecoder').then(m => ({ default: m.JwtDecoder })));
-const UrlEncoderDecoder = React.lazy(() => import('./dev-toolkit/UrlEncoderDecoder').then(m => ({ default: m.UrlEncoderDecoder })));
-const ImageToBase64Tool = React.lazy(() => import('./dev-toolkit/ImageToBase64Tool').then(m => ({ default: m.ImageToBase64Tool })));
-const SqlFormatter = React.lazy(() => import('./dev-toolkit/SqlFormatter').then(m => ({ default: m.SqlFormatter })));
-const CsvToJson = React.lazy(() => import('./dev-toolkit/CsvToJson').then(m => ({ default: m.CsvToJson })));
-const StringCaseConverter = React.lazy(() => import('./dev-toolkit/StringCaseConverter').then(m => ({ default: m.StringCaseConverter })));
-const UnixTimestampConverter = React.lazy(() => import('./dev-toolkit/UnixTimestampConverter').then(m => ({ default: m.UnixTimestampConverter })));
-const HashGenerator = React.lazy(() => import('./dev-toolkit/HashGenerator').then(m => ({ default: m.HashGenerator })));
-const PasswordStrengthChecker = React.lazy(() => import('./dev-toolkit/PasswordStrengthChecker').then(m => ({ default: m.PasswordStrengthChecker })));
-const UuidGenerator = React.lazy(() => import('./dev-toolkit/UuidGenerator').then(m => ({ default: m.UuidGenerator })));
-const RandomTokenGenerator = React.lazy(() => import('./dev-toolkit/RandomTokenGenerator').then(m => ({ default: m.RandomTokenGenerator })));
-const SslCertChecker = React.lazy(() => import('./dev-toolkit/SslCertChecker').then(m => ({ default: m.SslCertChecker })));
-const ColorConverter = React.lazy(() => import('./dev-toolkit/ColorConverter').then(m => ({ default: m.ColorConverter })));
-const RegexTester = React.lazy(() => import('./dev-toolkit/RegexTester').then(m => ({ default: m.RegexTester })));
-const CronExpressionBuilder = React.lazy(() => import('./dev-toolkit/CronExpressionBuilder').then(m => ({ default: m.CronExpressionBuilder })));
-const CodeSyntaxChecker = React.lazy(() => import('./dev-toolkit/CodeSyntaxChecker').then(m => ({ default: m.CodeSyntaxChecker })));
+const JsonFormatter = lazyWithPrefetch(() => import('./dev-toolkit/JsonFormatter').then(m => ({ default: m.JsonFormatter })));
+const JsonMinifier = lazyWithPrefetch(() => import('./dev-toolkit/JsonMinifier').then(m => ({ default: m.JsonMinifier })));
+const JsonValidator = lazyWithPrefetch(() => import('./dev-toolkit/JsonValidator').then(m => ({ default: m.JsonValidator })));
+const JsonComparator = lazyWithPrefetch(() => import('./dev-toolkit/JsonComparator').then(m => ({ default: m.JsonComparator })));
+const JsonToCsv = lazyWithPrefetch(() => import('./dev-toolkit/JsonToCsv').then(m => ({ default: m.JsonToCsv })));
+const JsonToXml = lazyWithPrefetch(() => import('./dev-toolkit/JsonToXml').then(m => ({ default: m.JsonToXml })));
+const JsonPathFinder = lazyWithPrefetch(() => import('./dev-toolkit/JsonPathFinder').then(m => ({ default: m.JsonPathFinder })));
+const JsonFlattener = lazyWithPrefetch(() => import('./dev-toolkit/JsonFlattener').then(m => ({ default: m.JsonFlattener })));
+const TextDiffChecker = lazyWithPrefetch(() => import('./dev-toolkit/TextDiffChecker').then(m => ({ default: m.TextDiffChecker })));
+const CodeDiffChecker = lazyWithPrefetch(() => import('./dev-toolkit/CodeDiffChecker').then(m => ({ default: m.CodeDiffChecker })));
+const FileContentComparator = lazyWithPrefetch(() => import('./dev-toolkit/FileContentComparator').then(m => ({ default: m.FileContentComparator })));
+const DuplicateLineFinder = lazyWithPrefetch(() => import('./dev-toolkit/DuplicateLineFinder').then(m => ({ default: m.DuplicateLineFinder })));
+const WordFrequencyCounter = lazyWithPrefetch(() => import('./dev-toolkit/WordFrequencyCounter').then(m => ({ default: m.WordFrequencyCounter })));
+const Base64Tool = lazyWithPrefetch(() => import('./dev-toolkit/Base64Tool').then(m => ({ default: m.Base64Tool })));
+const JwtDecoder = lazyWithPrefetch(() => import('./dev-toolkit/JwtDecoder').then(m => ({ default: m.JwtDecoder })));
+const UrlEncoderDecoder = lazyWithPrefetch(() => import('./dev-toolkit/UrlEncoderDecoder').then(m => ({ default: m.UrlEncoderDecoder })));
+const ImageToBase64Tool = lazyWithPrefetch(() => import('./dev-toolkit/ImageToBase64Tool').then(m => ({ default: m.ImageToBase64Tool })));
+const SqlFormatter = lazyWithPrefetch(() => import('./dev-toolkit/SqlFormatter').then(m => ({ default: m.SqlFormatter })));
+const CsvToJson = lazyWithPrefetch(() => import('./dev-toolkit/CsvToJson').then(m => ({ default: m.CsvToJson })));
+const StringCaseConverter = lazyWithPrefetch(() => import('./dev-toolkit/StringCaseConverter').then(m => ({ default: m.StringCaseConverter })));
+const UnixTimestampConverter = lazyWithPrefetch(() => import('./dev-toolkit/UnixTimestampConverter').then(m => ({ default: m.UnixTimestampConverter })));
+const HashGenerator = lazyWithPrefetch(() => import('./dev-toolkit/HashGenerator').then(m => ({ default: m.HashGenerator })));
+const PasswordStrengthChecker = lazyWithPrefetch(() => import('./dev-toolkit/PasswordStrengthChecker').then(m => ({ default: m.PasswordStrengthChecker })));
+const UuidGenerator = lazyWithPrefetch(() => import('./dev-toolkit/UuidGenerator').then(m => ({ default: m.UuidGenerator })));
+const RandomTokenGenerator = lazyWithPrefetch(() => import('./dev-toolkit/RandomTokenGenerator').then(m => ({ default: m.RandomTokenGenerator })));
+const SslCertChecker = lazyWithPrefetch(() => import('./dev-toolkit/SslCertChecker').then(m => ({ default: m.SslCertChecker })));
+const ColorConverter = lazyWithPrefetch(() => import('./dev-toolkit/ColorConverter').then(m => ({ default: m.ColorConverter })));
+const RegexTester = lazyWithPrefetch(() => import('./dev-toolkit/RegexTester').then(m => ({ default: m.RegexTester })));
+const CronExpressionBuilder = lazyWithPrefetch(() => import('./dev-toolkit/CronExpressionBuilder').then(m => ({ default: m.CronExpressionBuilder })));
+const CodeSyntaxChecker = lazyWithPrefetch(() => import('./dev-toolkit/CodeSyntaxChecker').then(m => ({ default: m.CodeSyntaxChecker })));
 
 // Raw Data (Lazy Loaded)
-const RawDataDashboard = React.lazy(() => import('./raw-data/RawDataDashboard').then(m => ({ default: m.RawDataDashboard })));
-const RawDataIndianStates = React.lazy(() => import('./raw-data/RawDataIndianStates').then(m => ({ default: m.RawDataIndianStates })));
-const RawDataIndianCities = React.lazy(() => import('./raw-data/RawDataIndianCities').then(m => ({ default: m.RawDataIndianCities })));
-const RawDataIndianColleges = React.lazy(() => import('./raw-data/RawDataIndianColleges').then(m => ({ default: m.RawDataIndianColleges })));
-const RawDataPinCodes = React.lazy(() => import('./raw-data/RawDataPinCodes').then(m => ({ default: m.RawDataPinCodes })));
-const RawDataDistricts = React.lazy(() => import('./raw-data/RawDataDistricts').then(m => ({ default: m.RawDataDistricts })));
-const RawDataParliament = React.lazy(() => import('./raw-data/RawDataParliament').then(m => ({ default: m.RawDataParliament })));
-const RawDataHolidays = React.lazy(() => import('./raw-data/RawDataHolidays').then(m => ({ default: m.RawDataHolidays })));
-const RawDataBanks = React.lazy(() => import('./raw-data/RawDataBanks').then(m => ({ default: m.RawDataBanks })));
-const RawDataGSTCodes = React.lazy(() => import('./raw-data/RawDataGSTCodes').then(m => ({ default: m.RawDataGSTCodes })));
-const RawDataTaxSlabs = React.lazy(() => import('./raw-data/RawDataTaxSlabs').then(m => ({ default: m.RawDataTaxSlabs })));
-const RawDataStockMarket = React.lazy(() => import('./raw-data/RawDataStockMarket').then(m => ({ default: m.RawDataStockMarket })));
-const RawDataIndianCars = React.lazy(() => import('./raw-data/RawDataIndianCars').then(m => ({ default: m.RawDataIndianCars })));
-const RawDataTdsRates = React.lazy(() => import('./raw-data/RawDataTdsRates').then(m => ({ default: m.RawDataTdsRates })));
-const RawDataProfTax = React.lazy(() => import('./raw-data/RawDataProfTax').then(m => ({ default: m.RawDataProfTax })));
-const RawDataMinWages = React.lazy(() => import('./raw-data/RawDataMinWages').then(m => ({ default: m.RawDataMinWages })));
-const RawDataDepreciation = React.lazy(() => import('./raw-data/RawDataDepreciation').then(m => ({ default: m.RawDataDepreciation })));
-const RawDataRbiRates = React.lazy(() => import('./raw-data/RawDataRbiRates').then(m => ({ default: m.RawDataRbiRates })));
-const RawDataGstRates = React.lazy(() => import('./raw-data/RawDataGstRates').then(m => ({ default: m.RawDataGstRates })));
-const RawDataSection80 = React.lazy(() => import('./raw-data/RawDataSection80').then(m => ({ default: m.RawDataSection80 })));
-const RawDataCii = React.lazy(() => import('./raw-data/RawDataCii').then(m => ({ default: m.RawDataCii })));
-const RawDataItrForms = React.lazy(() => import('./raw-data/RawDataItrForms').then(m => ({ default: m.RawDataItrForms })));
-const RawDataComplianceDates = React.lazy(() => import('./raw-data/RawDataComplianceDates').then(m => ({ default: m.RawDataComplianceDates })));
-const RawDataInterestPenalty = React.lazy(() => import('./raw-data/RawDataInterestPenalty').then(m => ({ default: m.RawDataInterestPenalty })));
-const RawDataAuditLimits = React.lazy(() => import('./raw-data/RawDataAuditLimits').then(m => ({ default: m.RawDataAuditLimits })));
-const RawDataEpfRates = React.lazy(() => import('./raw-data/RawDataEpfRates').then(m => ({ default: m.RawDataEpfRates })));
-const RawDataLeaveRules = React.lazy(() => import('./raw-data/RawDataLeaveRules').then(m => ({ default: m.RawDataLeaveRules })));
-const RawDataGratuityRules = React.lazy(() => import('./raw-data/RawDataGratuityRules').then(m => ({ default: m.RawDataGratuityRules })));
-const RawDataBankFdRates = React.lazy(() => import('./raw-data/RawDataBankFdRates').then(m => ({ default: m.RawDataBankFdRates })));
-const RawDataStatutoryDueDates = React.lazy(() => import('./raw-data/RawDataStatutoryDueDates').then(m => ({ default: m.RawDataStatutoryDueDates })));
+const RawDataDashboard = lazyWithPrefetch(() => import('./raw-data/RawDataDashboard').then(m => ({ default: m.RawDataDashboard })));
+const RawDataIndianStates = lazyWithPrefetch(() => import('./raw-data/RawDataIndianStates').then(m => ({ default: m.RawDataIndianStates })));
+const RawDataIndianCities = lazyWithPrefetch(() => import('./raw-data/RawDataIndianCities').then(m => ({ default: m.RawDataIndianCities })));
+const RawDataIndianColleges = lazyWithPrefetch(() => import('./raw-data/RawDataIndianColleges').then(m => ({ default: m.RawDataIndianColleges })));
+const RawDataPinCodes = lazyWithPrefetch(() => import('./raw-data/RawDataPinCodes').then(m => ({ default: m.RawDataPinCodes })));
+const RawDataDistricts = lazyWithPrefetch(() => import('./raw-data/RawDataDistricts').then(m => ({ default: m.RawDataDistricts })));
+const RawDataParliament = lazyWithPrefetch(() => import('./raw-data/RawDataParliament').then(m => ({ default: m.RawDataParliament })));
+const RawDataHolidays = lazyWithPrefetch(() => import('./raw-data/RawDataHolidays').then(m => ({ default: m.RawDataHolidays })));
+const RawDataBanks = lazyWithPrefetch(() => import('./raw-data/RawDataBanks').then(m => ({ default: m.RawDataBanks })));
+const RawDataGSTCodes = lazyWithPrefetch(() => import('./raw-data/RawDataGSTCodes').then(m => ({ default: m.RawDataGSTCodes })));
+const RawDataTaxSlabs = lazyWithPrefetch(() => import('./raw-data/RawDataTaxSlabs').then(m => ({ default: m.RawDataTaxSlabs })));
+const RawDataStockMarket = lazyWithPrefetch(() => import('./raw-data/RawDataStockMarket').then(m => ({ default: m.RawDataStockMarket })));
+const RawDataIndianCars = lazyWithPrefetch(() => import('./raw-data/RawDataIndianCars').then(m => ({ default: m.RawDataIndianCars })));
+const RawDataTdsRates = lazyWithPrefetch(() => import('./raw-data/RawDataTdsRates').then(m => ({ default: m.RawDataTdsRates })));
+const RawDataProfTax = lazyWithPrefetch(() => import('./raw-data/RawDataProfTax').then(m => ({ default: m.RawDataProfTax })));
+const RawDataMinWages = lazyWithPrefetch(() => import('./raw-data/RawDataMinWages').then(m => ({ default: m.RawDataMinWages })));
+const RawDataDepreciation = lazyWithPrefetch(() => import('./raw-data/RawDataDepreciation').then(m => ({ default: m.RawDataDepreciation })));
+const RawDataRbiRates = lazyWithPrefetch(() => import('./raw-data/RawDataRbiRates').then(m => ({ default: m.RawDataRbiRates })));
+const RawDataGstRates = lazyWithPrefetch(() => import('./raw-data/RawDataGstRates').then(m => ({ default: m.RawDataGstRates })));
+const RawDataSection80 = lazyWithPrefetch(() => import('./raw-data/RawDataSection80').then(m => ({ default: m.RawDataSection80 })));
+const RawDataCii = lazyWithPrefetch(() => import('./raw-data/RawDataCii').then(m => ({ default: m.RawDataCii })));
+const RawDataItrForms = lazyWithPrefetch(() => import('./raw-data/RawDataItrForms').then(m => ({ default: m.RawDataItrForms })));
+const RawDataComplianceDates = lazyWithPrefetch(() => import('./raw-data/RawDataComplianceDates').then(m => ({ default: m.RawDataComplianceDates })));
+const RawDataInterestPenalty = lazyWithPrefetch(() => import('./raw-data/RawDataInterestPenalty').then(m => ({ default: m.RawDataInterestPenalty })));
+const RawDataAuditLimits = lazyWithPrefetch(() => import('./raw-data/RawDataAuditLimits').then(m => ({ default: m.RawDataAuditLimits })));
+const RawDataEpfRates = lazyWithPrefetch(() => import('./raw-data/RawDataEpfRates').then(m => ({ default: m.RawDataEpfRates })));
+const RawDataLeaveRules = lazyWithPrefetch(() => import('./raw-data/RawDataLeaveRules').then(m => ({ default: m.RawDataLeaveRules })));
+const RawDataGratuityRules = lazyWithPrefetch(() => import('./raw-data/RawDataGratuityRules').then(m => ({ default: m.RawDataGratuityRules })));
+const RawDataBankFdRates = lazyWithPrefetch(() => import('./raw-data/RawDataBankFdRates').then(m => ({ default: m.RawDataBankFdRates })));
+const RawDataStatutoryDueDates = lazyWithPrefetch(() => import('./raw-data/RawDataStatutoryDueDates').then(m => ({ default: m.RawDataStatutoryDueDates })));
 
 interface ToolsPortalProps {
   onHome?: () => void;
@@ -323,6 +329,31 @@ export const TOOL_COMPONENTS: Record<string, React.ComponentType<any>> = {
   'statutory-due-dates': RawDataStatutoryDueDates,
 };
 
+// Register chunk prefetchers for instant 0ms hover/search navigation across all 628 tools & sections
+Object.entries(TOOL_COMPONENTS).forEach(([id, comp]) => {
+  registerToolPrefetch(id, (comp as PrefetchableComponent).prefetch);
+});
+if (CommandPalette.prefetch) registerCommandPalettePrefetch(CommandPalette.prefetch);
+registerSectionPrefetch('home', ToolsHome.prefetch);
+registerSectionPrefetch('recent', RecentHistoryPage.prefetch);
+registerSectionPrefetch('contact', ContactPage.prefetch);
+registerSectionPrefetch('privacy', PrivacyCenterPage.prefetch);
+registerSectionPrefetch('settings', GlobalSettings.prefetch);
+registerSectionPrefetch('career-tools', CareerPage.prefetch);
+registerToolPrefetch('zezha-talent-career', CareerPage.prefetch);
+registerSectionPrefetch('raw-data', RawDataDashboard.prefetch);
+registerSectionPrefetch('products', ProductsPage.prefetch);
+registerSectionPrefetch('govt-scheme-finder', GovtSchemeFinder.prefetch);
+registerSectionPrefetch('invitation-creator', InvitationCreatorPage.prefetch);
+registerSectionPrefetch('event-page-creator', EventPageCreatorPage.prefetch);
+registerSectionPrefetch('logo-creator', LogoCreatorPage.prefetch);
+registerSectionPrefetch('life-decision-simulator', LifeDecisionSimulatorPage.prefetch);
+[
+  'convertors', 'business-tax', 'loans-emi', 'investments', 'utilities', 'dev-toolkit',
+  'image-tools', 'media-tools', 'data-tools', 'text-tools', 'design-tools', 'file-tools',
+  'business-tools', 'social-tools', 'security-tools', 'get-img-video',
+].forEach((sec) => registerSectionPrefetch(sec, LazySectionView.prefetch));
+
 // Error Boundary to catch runtime crashes in tool components (with auto-recovery on stale chunk mismatch)
 class ToolErrorBoundary extends React.Component<{ children: React.ReactNode; targetPath?: string }, { error: Error | null }> {
   constructor(props: { children: React.ReactNode; targetPath?: string }) { super(props); this.state = { error: null }; }
@@ -371,12 +402,6 @@ MENU_SECTIONS.forEach(section => {
     TOOL_TO_SECTION[item.id] = { sectionId: section.id, sectionLabel: section.label };
   });
 });
-
-
-const GET_IMG_VIDEO_TOOLS = [
-  { id: 'image-downloader', icon: ImageIcon, title: 'Image Downloader', desc: 'Search and download free high-quality images from Pexels', color: 'bg-pink-500' },
-  { id: 'video-downloader', icon: Video, title: 'Video Downloader', desc: 'Search and download free high-quality videos from Pexels', color: 'bg-fuchsia-500' },
-];
 
 // Helper to parse route from current window.location (pathname + fallback search params)
 function parseCurrentRoute(): { sectionId: string; toolId: string | null } {
@@ -458,6 +483,8 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
   const [activeSection, setActiveSection] = useState<string>(initialRoute.sectionId);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdEverOpened, setCmdEverOpened] = useState(false);
+  const { ready: metaReady, getMeta } = useLazyToolMetadata();
   const { hiddenIds } = useCustomTools();
   useAppPreferences();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -503,10 +530,14 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  useEffect(() => {
+    if (cmdOpen && !cmdEverOpened) setCmdEverOpened(true);
+  }, [cmdOpen, cmdEverOpened]);
+
   // ── Dynamic SEO Title, Meta Description, Keywords, Canonical & Schema.org JSON-LD ──
   useEffect(() => {
     const targetUrl = getTargetUrl(activeSection, activeTool);
-    const activeToolMeta = activeTool ? getToolMetadata(activeTool) : undefined;
+    const activeToolMeta = activeTool ? getMeta(activeTool) : undefined;
     const canonicalPath = activeToolMeta?.url || targetUrl;
     const fullCanonicalUrl = `https://zezhatools.com${canonicalPath === '/' ? '' : canonicalPath}`;
 
@@ -521,8 +552,9 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
     };
 
     if (activeTool) {
-      const toolMeta = getToolMetadata(activeTool);
-      const title = toolMeta ? `${toolMeta.title} — Zezha Tools` : `${activeTool} — Zezha Tools`;
+      const toolMeta = getMeta(activeTool);
+      const fallbackLabel = MENU_SECTIONS.flatMap(s => s.items).find(i => i.id === activeTool)?.label || activeTool;
+      const title = toolMeta ? `${toolMeta.title} — Zezha Tools` : `${fallbackLabel} — Zezha Tools`;
       document.title = title;
 
       const desc = toolMeta
@@ -679,7 +711,7 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
       document.head.appendChild(canonical);
     }
     canonical.setAttribute('href', fullCanonicalUrl);
-  }, [activeTool, activeSection]);
+  }, [activeTool, activeSection, metaReady, getMeta]);
 
   // Scroll content area to top when switching tools or sections
   useEffect(() => {
@@ -764,26 +796,6 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
     setActiveTool(null);
   };
 
-  const buildSectionTools = (sectionId: string, baseTools: DashboardTool[]): DashboardTool[] => {
-    const baseById = new Map(baseTools.map(t => [t.id, t]));
-    const sec = MENU_SECTIONS.find(s => s.id === sectionId);
-    if (!sec || sec.items.length === 0) return baseTools;
-    const palette = ['bg-indigo-500', 'bg-violet-500', 'bg-blue-600', 'bg-emerald-600', 'bg-teal-500', 'bg-rose-500', 'bg-amber-500', 'bg-cyan-600'];
-    const merged: DashboardTool[] = sec.items.map((item, idx) => {
-      const existing = baseById.get(item.id);
-      if (existing) return existing;
-      const meta = getToolMetadata(item.id);
-      return {
-        id: item.id,
-        icon: item.icon,
-        title: item.label,
-        desc: meta?.description || `${sec.label} utility running locally in your browser`,
-        color: palette[idx % palette.length],
-      };
-    });
-    return merged;
-  };
-
   const renderContent = () => {
     if (activeTool === 'global-settings') {
       return (
@@ -821,41 +833,34 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
 
     switch (activeSection) {
       case 'home':
-        return <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />;
+        return (
+          <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading...</div>}>
+            <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />
+          </Suspense>
+        );
       case 'convertors':
-        return <SectionDashboard sectionId="convertors" title="Convertors & PDF Tools" subtitle="Fast, secure, browser-based document utilities" tools={buildSectionTools('convertors', CONVERTORS_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'convertors')} />;
       case 'business-tax':
-        return <SectionDashboard sectionId="business-tax" title="Business & Tax Calculators" subtitle="Accurate Indian tax estimation & business valuation" tools={BUSINESS_TAX_TOOLS} onSelectTool={(t) => handleSelectTool(t, 'business-tax')} />;
       case 'loans-emi':
-        return <SectionDashboard sectionId="loans-emi" title="Loans & EMI Calculators" subtitle="Smart debt planning, EMI & loan comparisons" tools={LOANS_EMI_TOOLS} onSelectTool={(t) => handleSelectTool(t, 'loans-emi')} />;
       case 'investments':
-        return <SectionDashboard sectionId="investments" title="Investments & Wealth" subtitle="Live IBJA gold & silver rates, SIP, FD & RD calculators" tools={INVESTMENTS_TOOLS} onSelectTool={(t) => handleSelectTool(t, 'investments')} />;
       case 'utilities':
-        return <SectionDashboard sectionId="utilities" title="Daily Utilities" subtitle="Universal unit converters, currency & productivity tools" tools={buildSectionTools('utilities', UTILITIES_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'utilities')} />;
       case 'dev-toolkit':
-        return <SectionDashboard sectionId="dev-toolkit" title="Developer Toolkit" subtitle="Formatters, encoders, diff checkers & developer utilities" tools={buildSectionTools('dev-toolkit', DEV_TOOLKIT_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'dev-toolkit')} />;
       case 'image-tools':
-        return <SectionDashboard sectionId="image-tools" title="Image Studio" subtitle="Photo editor, filters, batch resize, format conversions & device mockups" tools={buildSectionTools('image-tools', IMAGE_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'image-tools')} />;
       case 'media-tools':
-        return <SectionDashboard sectionId="media-tools" title="Audio & Video Studio" subtitle="Waveform editor, pitch/speed, video trim, GIF maker & webcam/screen recorder" tools={buildSectionTools('media-tools', MEDIA_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'media-tools')} />;
       case 'data-tools':
-        return <SectionDashboard sectionId="data-tools" title="Data & CSV Studio" subtitle="CSV cleaner, chart visualizer, JSON viewer, schema generator & statistics" tools={buildSectionTools('data-tools', DATA_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'data-tools')} />;
       case 'text-tools':
-        return <SectionDashboard sectionId="text-tools" title="Text & Markdown Studio" subtitle="Markdown editor, case converters, line transforms & text extractors" tools={buildSectionTools('text-tools', TEXT_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'text-tools')} />;
       case 'design-tools':
-        return <SectionDashboard sectionId="design-tools" title="Design & CSS Generators" subtitle="Palettes, mesh gradients, shadows, glassmorphism, contrast & SVG tools" tools={buildSectionTools('design-tools', DESIGN_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'design-tools')} />;
       case 'file-tools':
-        return <SectionDashboard sectionId="file-tools" title="Files & Archives" subtitle="Create & extract ZIP archives, detect MIME signatures & inspect hex bytes" tools={buildSectionTools('file-tools', FILE_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'file-tools')} />;
       case 'business-tools':
-        return <SectionDashboard sectionId="business-tools" title="Business Suite" subtitle="Printable invoices, receipts, quotes, margin & advertising calculators" tools={buildSectionTools('business-tools', BUSINESS_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'business-tools')} />;
       case 'social-tools':
-        return <SectionDashboard sectionId="social-tools" title="Social Media Studio" subtitle="Platform image templates, OG cards, caption formatters & thread splitters" tools={buildSectionTools('social-tools', SOCIAL_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'social-tools')} />;
       case 'security-tools':
-        return <SectionDashboard sectionId="security-tools" title="Privacy & Security" subtitle="AES-GCM encryption, TOTP 2FA, RSA/SSH key pairs, EXIF removal & hashes" tools={buildSectionTools('security-tools', SECURITY_TOOLS)} onSelectTool={(t) => handleSelectTool(t, 'security-tools')} />;
+      case 'get-img-video':
+        return (
+          <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Category...</div>}>
+            <LazySectionView sectionId={activeSection} onSelectTool={handleSelectTool} />
+          </Suspense>
+        );
       case 'raw-data':
         return <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading Raw Data...</div>}><RawDataDashboard onSelectTool={handleSelectTool} /></Suspense>;
-      case 'get-img-video':
-        return <SectionDashboard sectionId="get-img-video" title="Image & Video Downloader" subtitle="Search and download high-resolution assets" tools={GET_IMG_VIDEO_TOOLS} onSelectTool={handleSelectTool} />;
       case 'products':
         return (
           <ToolErrorBoundary targetPath="/products">
@@ -993,7 +998,11 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
           </ToolErrorBoundary>
         );
       default:
-        return <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />;
+        return (
+          <Suspense fallback={<div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading...</div>}>
+            <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />
+          </Suspense>
+        );
     }
   };
 
@@ -1029,8 +1038,11 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
                 title="Zezha Tools Home"
               >
                 <img
-                  src="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png"
+                  src="/zezha-logo-128.png"
                   alt="Zezha Tools Logo"
+                  width={28}
+                  height={28}
+                  decoding="async"
                   onError={(e) => {
                     const img = e.currentTarget;
                     img.onerror = null;
@@ -1061,6 +1073,8 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button
+                onMouseEnter={prefetchCommandPalette}
+                onTouchStart={prefetchCommandPalette}
                 onClick={() => setCmdOpen(true)}
                 className="w-9 h-9 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-600 transition-colors"
                 aria-label="Search all tools"
@@ -1095,18 +1109,22 @@ export const ToolsPortal: React.FC<ToolsPortalProps> = ({ onHome, onInvoice, onB
             </div>
           </div>
         </div>
-        <CommandPalette
-          isOpen={cmdOpen}
-          onClose={() => setCmdOpen(false)}
-          onSelect={(sectionId, toolId, externalUrl) => {
-            if (externalUrl) {
-              window.open(externalUrl, '_blank', 'noopener,noreferrer');
-              return;
-            }
-            handleSelectSection(sectionId);
-            handleSelectTool(toolId);
-          }}
-        />
+        {(cmdOpen || cmdEverOpened) && (
+          <Suspense fallback={null}>
+            <CommandPalette
+              isOpen={cmdOpen}
+              onClose={() => setCmdOpen(false)}
+              onSelect={(sectionId, toolId, externalUrl) => {
+                if (externalUrl) {
+                  window.open(externalUrl, '_blank', 'noopener,noreferrer');
+                  return;
+                }
+                handleSelectSection(sectionId);
+                handleSelectTool(toolId);
+              }}
+            />
+          </Suspense>
+        )}
       </div>
     </ToolsLayout>
   );

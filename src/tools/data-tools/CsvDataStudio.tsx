@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import Papa from 'papaparse';
-import * as echarts from 'echarts';
 import { Table2, Download, BarChart3, Upload } from 'lucide-react';
 import { ToolShell, CopyBtn } from '../shared/ToolShell';
 import { downloadText } from '../shared/download';
@@ -145,28 +144,36 @@ export const CsvDataStudio: React.FC<{ preset?: CsvDataPreset }> = ({ preset = '
 
   useEffect(() => {
     if ((preset !== 'csv-chart' && preset !== 'csv-studio') || !chartElRef.current || !activeX || !activeY) return;
-    const chart = echarts.init(chartElRef.current);
-    const labels = processedRows.slice(0, 50).map((r) => String(r[activeX] ?? ''));
-    const values = processedRows.slice(0, 50).map((r) => Number(r[activeY]) || 0);
-    chart.setOption({
-      tooltip: { trigger: chartType === 'pie' ? 'item' : 'axis' },
-      color: ['#4f46e5', '#06b6d4', '#10b981', '#f59e0b'],
-      ...(chartType === 'pie'
-        ? {
-            series: [{ type: 'pie', radius: ['40%', '72%'], data: labels.map((name, i) => ({ name, value: values[i] })) }],
-          }
-        : {
-            grid: { left: 46, right: 20, top: 24, bottom: 34 },
-            xAxis: { type: 'category', data: labels },
-            yAxis: { type: 'value' },
-            series: [{ type: chartType, data: values, smooth: true, itemStyle: { borderRadius: 6 } }],
-          }),
+    let cancelled = false;
+    let chart: { setOption: (opt: unknown) => void; resize: () => void; dispose: () => void } | null = null;
+    const onResize = () => chart?.resize();
+
+    void import('echarts').then((echarts) => {
+      if (cancelled || !chartElRef.current) return;
+      chart = echarts.init(chartElRef.current);
+      const labels = processedRows.slice(0, 50).map((r) => String(r[activeX] ?? ''));
+      const values = processedRows.slice(0, 50).map((r) => Number(r[activeY]) || 0);
+      chart.setOption({
+        tooltip: { trigger: chartType === 'pie' ? 'item' : 'axis' },
+        color: ['#4f46e5', '#06b6d4', '#10b981', '#f59e0b'],
+        ...(chartType === 'pie'
+          ? {
+              series: [{ type: 'pie', radius: ['40%', '72%'], data: labels.map((name, i) => ({ name, value: values[i] })) }],
+            }
+          : {
+              grid: { left: 46, right: 20, top: 24, bottom: 34 },
+              xAxis: { type: 'category', data: labels },
+              yAxis: { type: 'value' },
+              series: [{ type: chartType, data: values, smooth: true, itemStyle: { borderRadius: 6 } }],
+            }),
+      });
+      window.addEventListener('resize', onResize);
     });
-    const onResize = () => chart.resize();
-    window.addEventListener('resize', onResize);
+
     return () => {
+      cancelled = true;
       window.removeEventListener('resize', onResize);
-      chart.dispose();
+      chart?.dispose();
     };
   }, [preset, processedRows, activeX, activeY, chartType]);
 

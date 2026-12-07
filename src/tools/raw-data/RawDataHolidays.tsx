@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Calendar } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { indianHolidaysData } from './indianHolidaysData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Calendar } from 'lucide-react';import { indianHolidaysData } from './indianHolidaysData';
 
 interface Props { onBack: () => void; }
 
@@ -14,8 +10,8 @@ export const RawDataHolidays: React.FC<Props> = ({ onBack }) => {
     const cols = ['S.No', 'Date', 'Day', 'Holiday', 'Type', 'Applicable States'];
     const row = (r: typeof indianHolidaysData[0]) => [r.sNo, r.date, r.day, r.holiday, r.type, r.applicableStates];
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'Date': r.date, 'Day': r.day, 'Holiday': r.holiday, 'Type': r.type, 'Applicable States': r.applicableStates }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Holidays'); XLSX.writeFile(wb, 'Indian_Holidays.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF(); doc.setFontSize(16); doc.text('Indian Government Holidays', 14, 20); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28); autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 9 }, headStyles: { fillColor: [234, 88, 12] } }); doc.save('Indian_Holidays.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'Date': r.date, 'Day': r.day, 'Holiday': r.holiday, 'Type': r.type, 'Applicable States': r.applicableStates }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Holidays'); XLSX.writeFile(wb, 'Indian_Holidays.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF(); doc.setFontSize(16); doc.text('Indian Government Holidays', 14, 20); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28); autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 9 }, headStyles: { fillColor: [234, 88, 12] } }); doc.save('Indian_Holidays.pdf'); };
     const typeColor = (t: string) => t === 'National' ? 'bg-red-100 text-red-800' : t === 'Restricted' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800';
 
     return (

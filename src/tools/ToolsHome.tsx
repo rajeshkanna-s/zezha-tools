@@ -3,10 +3,12 @@ import { Search, Sparkles, ArrowRight, Star, Zap, CreditCard, PiggyBank, Calenda
 import { MENU_SECTIONS } from './ToolsSidebar';
 import { useCustomTools } from '@/hooks/useCustomTools';
 import { useFavouriteTools } from '@/hooks/useFavouriteTools';
-import { getToolMetadata } from '@/services/toolMetadata';
+import type { ToolMetadata } from '@/services/toolMetadata';
+import { ensureToolMetadataLoaded, useLazyToolMetadata } from '@/services/lazyToolMetadata';
 import { activityTracker } from '@/services/ActivityTracker';
 import { getRecentFiles, RECENT_FILES_EVENT, type RecentFileMeta } from '@/services/recentFilesStore';
 import { deduplicateSearchableTools, rankToolSearch } from './toolSearch';
+import { prefetchTool, prefetchSection } from '@/utils/lazyPrefetch';
 
 interface ToolsHomeProps {
   onSelectTool: (tool: string, sectionId?: string) => void;
@@ -20,6 +22,8 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
   const { favouriteIds, toggleFavourite } = useFavouriteTools();
   const [recentFiles, setRecentFiles] = useState<RecentFileMeta[]>(() => getRecentFiles());
   const [recentTools, setRecentTools] = useState(() => activityTracker.getStats().recentActivity);
+  const hasQuery = searchQuery.trim().length > 0;
+  const { ready: metaReady, getMeta } = useLazyToolMetadata(hasQuery);
 
   const refreshHistory = useCallback(() => {
     setRecentFiles(getRecentFiles());
@@ -48,15 +52,16 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
     }).filter(Boolean) as typeof MENU_SECTIONS;
   }, [hiddenIds]);
 
-  // Flattened deduplicated list of all visible tools for searching (merging cross-listed aliases)
+  // Flattened deduplicated list of all visible tools for searching (built lazily only when searching)
   const allVisibleTools = useMemo(() => {
+    if (!hasQuery) return [];
     const raw: {
       id: string;
       label: string;
       icon: React.FC<any>;
       sectionId: string;
       sectionLabel: string;
-      meta?: ReturnType<typeof getToolMetadata>;
+      meta?: ToolMetadata;
     }[] = [];
     visibleSections.forEach(section => {
       if (section.items.length > 0) {
@@ -67,7 +72,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
             icon: item.icon,
             sectionId: section.id,
             sectionLabel: section.label,
-            meta: getToolMetadata(item.id),
+            meta: getMeta(item.id),
           });
         });
       } else {
@@ -77,17 +82,21 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
           icon: section.icon,
           sectionId: section.id,
           sectionLabel: section.label,
-          meta: getToolMetadata(section.id),
+          meta: getMeta(section.id),
         });
       }
     });
     return deduplicateSearchableTools(raw);
-  }, [visibleSections]);
+  }, [visibleSections, hasQuery, metaReady, getMeta]);
 
   // Relevance-ranked search results (exact & prefix matches first, zero mid-word noise)
   const searchResults = useMemo(() => {
     return rankToolSearch(allVisibleTools, searchQuery);
   }, [searchQuery, allVisibleTools]);
+
+  useEffect(() => {
+    if (searchResults[0]) prefetchTool(searchResults[0].id);
+  }, [searchResults]);
 
   const quickAccessTools = useMemo(() => [
     { id: 'precious-metals-calculator', sectionId: 'investments', label: 'Gold & Silver Rates', icon: Sparkles, color: 'text-amber-600 bg-amber-50' },
@@ -124,6 +133,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
               type="text"
               placeholder="Search across all tools and utilities..."
               value={searchQuery}
+              onFocus={() => void ensureToolMetadataLoaded()}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-white text-slate-900 border border-transparent rounded-xl sm:rounded-2xl text-sm shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-white transition-all placeholder:text-slate-400 font-medium"
             />
@@ -152,6 +162,8 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                 return (
                   <div
                     key={`${tool.sectionId}-${tool.id}`}
+                    onMouseEnter={() => prefetchTool(tool.id)}
+                    onTouchStart={() => prefetchTool(tool.id)}
                     className="group bg-white rounded-2xl border border-slate-200/60 p-4 shadow-sm hover:shadow-md hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
                   >
                     <div className="space-y-3">
@@ -171,7 +183,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                         <h3 className="font-bold text-slate-800 text-sm group-hover:text-primary transition-colors">{tool.label}</h3>
                         <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">{tool.sectionLabel}</p>
                         {(() => {
-                          const meta = getToolMetadata(tool.id);
+                          const meta = getMeta(tool.id);
                           if (!meta) return null;
                           return (
                             <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed mt-0.5">
@@ -211,6 +223,8 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                 return (
                   <div
                     key={tool.id}
+                    onMouseEnter={() => prefetchTool(tool.id)}
+                    onTouchStart={() => prefetchTool(tool.id)}
                     onClick={() => handleNavigate(tool.sectionId, tool.id)}
                     className="group bg-white rounded-2xl border border-slate-200/60 p-3 shadow-sm hover:shadow-md hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col items-center justify-center text-center space-y-2"
                   >
@@ -333,6 +347,8 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                       return (
                         <div
                           key={item.id}
+                          onMouseEnter={() => prefetchTool(item.id)}
+                          onTouchStart={() => prefetchTool(item.id)}
                           className="group bg-white rounded-2xl border border-slate-200/60 p-4 shadow-sm hover:shadow-md hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
                         >
                           <div className="space-y-3">
@@ -473,6 +489,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-slate-500">
             <a
               href="/contact"
+              onMouseEnter={() => prefetchSection('contact')}
               onClick={(e) => {
                 e.preventDefault();
                 onSelectSection('contact');
@@ -484,6 +501,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
             <span>•</span>
             <a
               href="/privacy"
+              onMouseEnter={() => prefetchSection('privacy')}
               onClick={(e) => {
                 e.preventDefault();
                 onSelectSection('privacy');
@@ -495,6 +513,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
             <span>•</span>
             <a
               href="/settings"
+              onMouseEnter={() => prefetchSection('settings')}
               onClick={(e) => {
                 e.preventDefault();
                 onSelectSection('settings');

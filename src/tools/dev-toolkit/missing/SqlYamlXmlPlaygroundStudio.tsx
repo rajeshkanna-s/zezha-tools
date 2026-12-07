@@ -1,8 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { format as formatSql } from 'sql-formatter';
 import * as yaml from 'js-yaml';
 import Papa from 'papaparse';
-import html2canvas from 'html2canvas';
 import { Code2, Database, Play, Download } from 'lucide-react';
 import { ToolShell, CopyBtn } from '../../shared/ToolShell';
 import { canvasToBlob, downloadBlob } from '../../shared/download';
@@ -92,8 +90,12 @@ export const SqlYamlXmlPlaygroundStudio: React.FC<{ preset?: SqlYamlPlaygroundPr
   const output = useMemo(() => {
     try {
       if (preset === 'sql-minifier') {
-        const formatted = formatSql(input);
-        return formatted.replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim();
+        return input
+          .replace(/\/\*[\s\S]*?\*\//g, ' ')
+          .replace(/--.*$/gm, '')
+          .replace(/\s+/g, ' ')
+          .replace(/\s*([,();=<>])\s*/g, '$1')
+          .trim();
       }
       if (preset === 'csv-to-sql' || preset === 'sql-insert-generator') {
         const parsed = Papa.parse<Record<string, string>>(input.trim(), { header: true, skipEmptyLines: true });
@@ -151,6 +153,7 @@ export const SqlYamlXmlPlaygroundStudio: React.FC<{ preset?: SqlYamlPlaygroundPr
 
   const exportCodePng = async () => {
     if (!codeCardRef.current) return;
+    const { default: html2canvas } = await import('html2canvas');
     const cv = await html2canvas(codeCardRef.current, { scale: 2 });
     downloadBlob(await canvasToBlob(cv, 'image/png'), 'code-snippet.png');
   };

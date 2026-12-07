@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, BookOpen } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { section80DeductionsData } from './section80Data';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, BookOpen } from 'lucide-react';import { section80DeductionsData } from './section80Data';
 
 interface Props { onBack: () => void; }
 
@@ -24,8 +20,8 @@ export const RawDataSection80: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof section80DeductionsData[0]) => [r.sNo, r.section, r.title, r.maxLimit, r.eligibility, r.availableInNewRegime ? 'Yes' : 'No', r.description, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,Section:r.section,Title:r.title,'Max Limit':r.maxLimit,Eligibility:r.eligibility,'New Regime':r.availableInNewRegime?'Yes':'No',Description:r.description,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sec80'); XLSX.writeFile(wb, 'Section_80_Deductions.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('Section 80 Deductions — FY 2025-26',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:6},headStyles:{fillColor:[79,70,229]}}); doc.save('Section_80_Deductions.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,Section:r.section,Title:r.title,'Max Limit':r.maxLimit,Eligibility:r.eligibility,'New Regime':r.availableInNewRegime?'Yes':'No',Description:r.description,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sec80'); XLSX.writeFile(wb, 'Section_80_Deductions.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('Section 80 Deductions — FY 2025-26',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:6},headStyles:{fillColor:[79,70,229]}}); doc.save('Section_80_Deductions.pdf'); };
 
     return (
         <div className="max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-500">

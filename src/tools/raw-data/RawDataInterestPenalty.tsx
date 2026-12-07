@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, AlertTriangle } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { interestPenaltyData } from './interestPenaltyData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, AlertTriangle } from 'lucide-react';import { interestPenaltyData } from './interestPenaltyData';
 
 interface Props { onBack: () => void; }
 
@@ -25,8 +21,8 @@ export const RawDataInterestPenalty: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof interestPenaltyData[0]) => [r.sNo, r.section, r.act, r.nature, r.rate, r.triggerCondition, r.period, r.maxPenalty, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,Section:r.section,Act:r.act,Nature:r.nature,Rate:r.rate,'Trigger Condition':r.triggerCondition,Period:r.period,'Max Penalty':r.maxPenalty,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Interest_Penalty'); XLSX.writeFile(wb, 'Interest_Penalty_Rates.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('Interest & Penalty Rates — IT, GST, Companies Act',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:5.5},headStyles:{fillColor:[220,38,38]}}); doc.save('Interest_Penalty_Rates.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,Section:r.section,Act:r.act,Nature:r.nature,Rate:r.rate,'Trigger Condition':r.triggerCondition,Period:r.period,'Max Penalty':r.maxPenalty,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Interest_Penalty'); XLSX.writeFile(wb, 'Interest_Penalty_Rates.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('Interest & Penalty Rates — IT, GST, Companies Act',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:5.5},headStyles:{fillColor:[220,38,38]}}); doc.save('Interest_Penalty_Rates.pdf'); };
 
     const actColor: Record<string,string> = {'Income Tax':'bg-blue-100 text-blue-800',GST:'bg-orange-100 text-orange-800','Companies Act':'bg-purple-100 text-purple-800'};
 

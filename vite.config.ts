@@ -33,8 +33,20 @@ export default defineConfig({
             if (/\/node_modules\/lucide-react\//.test(norm)) {
               return 'vendor-icons';
             }
-            if (/\/node_modules\/(pdf-lib|pdfjs-dist|jspdf|jspdf-autotable|html2pdf\.js|html2canvas|mammoth)\//.test(norm)) {
-              return 'vendor-pdf-docs';
+            if (/\/node_modules\/(pdf-lib|@pdf-lib)\//.test(norm)) {
+              return 'vendor-pdf-lib';
+            }
+            if (/\/node_modules\/pdfjs-dist\//.test(norm)) {
+              return 'vendor-pdfjs';
+            }
+            if (/\/node_modules\/(jspdf|jspdf-autotable)\//.test(norm)) {
+              return 'vendor-jspdf';
+            }
+            if (/\/node_modules\/(html2canvas|html2pdf\.js)\//.test(norm)) {
+              return 'vendor-html2canvas';
+            }
+            if (/\/node_modules\/mammoth\//.test(norm)) {
+              return 'vendor-mammoth';
             }
             if (/\/node_modules\/docx-preview\//.test(norm)) {
               return 'vendor-docx';
@@ -42,17 +54,29 @@ export default defineConfig({
             if (/\/node_modules\/(qrcode|jsqr|jsbarcode)\//.test(norm)) {
               return 'vendor-qr-barcodes';
             }
-            if (/\/node_modules\/(sql-formatter|js-yaml|marked|dompurify|diff|fflate|gifenc|exifr)\//.test(norm)) {
+            if (/\/node_modules\/sql-formatter\//.test(norm)) {
+              return 'vendor-sql';
+            }
+            if (/\/node_modules\/(js-yaml|marked|dompurify|diff|fflate|gifenc|exifr)\//.test(norm)) {
               return 'vendor-syntax-data';
             }
-            if (/\/node_modules\/(xlsx|papaparse)\//.test(norm)) {
+            if (/\/node_modules\/(xlsx|xlsx-js-style)\//.test(norm)) {
               return 'vendor-sheets';
+            }
+            if (/\/node_modules\/papaparse\//.test(norm)) {
+              return 'vendor-csv';
             }
             if (/\/node_modules\/tesseract\.js\//.test(norm)) {
               return 'vendor-tesseract';
             }
-            if (/\/node_modules\/(echarts|recharts|zrender)\//.test(norm)) {
-              return 'vendor-charts';
+            if (/\/node_modules\/(echarts|echarts-for-react|zrender)\//.test(norm)) {
+              return 'vendor-echarts';
+            }
+            if (/\/node_modules\/(recharts|d3-|victory-vendor)/.test(norm)) {
+              return 'vendor-recharts';
+            }
+            if (/\/node_modules\/@supabase\//.test(norm)) {
+              return 'vendor-supabase';
             }
           }
         }

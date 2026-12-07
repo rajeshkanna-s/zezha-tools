@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, CalendarDays } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { complianceDatesData } from './complianceDatesData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, CalendarDays } from 'lucide-react';import { complianceDatesData } from './complianceDatesData';
 
 interface Props { onBack: () => void; }
 
@@ -25,8 +21,8 @@ export const RawDataComplianceDates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof complianceDatesData[0]) => [r.sNo, r.compliance, r.category, r.frequency, r.dueDate, r.form, r.applicableTo, r.penalty, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,Compliance:r.compliance,Category:r.category,Frequency:r.frequency,'Due Date':r.dueDate,Form:r.form,'Applicable To':r.applicableTo,Penalty:r.penalty,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Compliance'); XLSX.writeFile(wb, 'Compliance_Due_Dates.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('Compliance Due Dates Calendar — FY 2025-26',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:5.5},headStyles:{fillColor:[79,70,229]}}); doc.save('Compliance_Due_Dates.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,Compliance:r.compliance,Category:r.category,Frequency:r.frequency,'Due Date':r.dueDate,Form:r.form,'Applicable To':r.applicableTo,Penalty:r.penalty,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Compliance'); XLSX.writeFile(wb, 'Compliance_Due_Dates.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('Compliance Due Dates Calendar — FY 2025-26',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:5.5},headStyles:{fillColor:[79,70,229]}}); doc.save('Compliance_Due_Dates.pdf'); };
 
     const catColor: Record<string,string> = {GST:'bg-blue-100 text-blue-800',TDS:'bg-amber-100 text-amber-800','IT Return':'bg-emerald-100 text-emerald-800','Advance Tax':'bg-violet-100 text-violet-800','ROC/MCA':'bg-rose-100 text-rose-800','PF/ESI':'bg-teal-100 text-teal-800'};
 

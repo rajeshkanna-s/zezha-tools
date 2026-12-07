@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, ClipboardCheck } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { auditLimitsData } from './auditLimitsData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, ClipboardCheck } from 'lucide-react';import { auditLimitsData } from './auditLimitsData';
 
 interface Props { onBack: () => void; }
 
@@ -25,8 +21,8 @@ export const RawDataAuditLimits: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof auditLimitsData[0]) => [r.sNo, r.auditType, r.section, r.act, r.applicableTo, r.threshold, r.dueDate, r.auditForm, r.penaltyForNonCompliance, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,'Audit Type':r.auditType,Section:r.section,Act:r.act,'Applicable To':r.applicableTo,Threshold:r.threshold,'Due Date':r.dueDate,Form:r.auditForm,Penalty:r.penaltyForNonCompliance,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Audit_Limits'); XLSX.writeFile(wb, 'Audit_Threshold_Limits.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('Audit Threshold Limits — Tax, GST, Company, Cost, Secretarial',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:5.5},headStyles:{fillColor:[79,70,229]}}); doc.save('Audit_Threshold_Limits.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({'#':r.sNo,'Audit Type':r.auditType,Section:r.section,Act:r.act,'Applicable To':r.applicableTo,Threshold:r.threshold,'Due Date':r.dueDate,Form:r.auditForm,Penalty:r.penaltyForNonCompliance,Remarks:r.remarks}))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Audit_Limits'); XLSX.writeFile(wb, 'Audit_Threshold_Limits.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF({orientation:'landscape'}); doc.setFontSize(14); doc.text('Audit Threshold Limits — Tax, GST, Company, Cost, Secretarial',14,18); autoTable(doc, {head:[cols],body:filtered.map(r=>row(r).map(String)),startY:28,styles:{fontSize:5.5},headStyles:{fillColor:[79,70,229]}}); doc.save('Audit_Threshold_Limits.pdf'); };
 
     return (
         <div className="max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-500">

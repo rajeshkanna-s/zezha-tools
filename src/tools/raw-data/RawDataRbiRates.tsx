@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, TrendingUp } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { rbiRatesData } from './rbiRatesData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, TrendingUp } from 'lucide-react';import { rbiRatesData } from './rbiRatesData';
 
 interface Props { onBack: () => void; }
 
@@ -22,11 +18,11 @@ export const RawDataRbiRates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof rbiRatesData[0]) => [r.sNo, r.effectiveDate, r.repoRate, r.reverseRepo, r.crrRate, r.slrRate, r.msfRate, r.bankRate, r.action, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, 'Effective Date': r.effectiveDate, 'Repo Rate': r.repoRate, 'Reverse Repo': r.reverseRepo, CRR: r.crrRate, SLR: r.slrRate, MSF: r.msfRate, 'Bank Rate': r.bankRate, Action: r.action, Remarks: r.remarks })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'RBI Rates'); XLSX.writeFile(wb, 'RBI_Policy_Rates_History.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('RBI Policy Rates History (2016-2026)', 14, 18);
         doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 25);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 30, styles: { fontSize: 6.5 }, headStyles: { fillColor: [37, 99, 235] } });

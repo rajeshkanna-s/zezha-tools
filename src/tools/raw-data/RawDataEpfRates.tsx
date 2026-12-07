@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Landmark } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { epfInterestRatesData } from './epfInterestRatesData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Landmark } from 'lucide-react';import { epfInterestRatesData } from './epfInterestRatesData';
 
 interface Props { onBack: () => void; }
 
@@ -20,11 +16,11 @@ export const RawDataEpfRates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof epfInterestRatesData[0]) => [r.sNo, r.financialYear, r.epfRate + '%', r.employeeShare + '%', r.employerEpfShare + '%', r.epsContribution + '%', '₹' + r.wageLimit.toLocaleString('en-IN'), r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, 'Financial Year': r.financialYear, 'EPF Rate %': r.epfRate, 'Employee %': r.employeeShare, 'Employer EPF %': r.employerEpfShare, 'EPS %': r.epsContribution, 'Wage Limit': r.wageLimit, Remarks: r.remarks })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'EPF Rates'); XLSX.writeFile(wb, 'EPF_Interest_Rates.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('EPF Interest Rates — Historical', 14, 18);
         doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 25);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 30, styles: { fontSize: 7 }, headStyles: { fillColor: [37, 99, 235] } });

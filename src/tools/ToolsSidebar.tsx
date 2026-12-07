@@ -28,12 +28,14 @@ import { useCustomTools } from '@/hooks/useCustomTools';
 import { useFavouriteTools } from '@/hooks/useFavouriteTools';
 import { useAppPreferences } from '@/hooks/useAppPreferences';
 import { Star, ShieldCheck, SlidersHorizontal } from 'lucide-react';
-import { getToolMetadata } from '@/services/toolMetadata';
+import type { ToolMetadata } from '@/services/toolMetadata';
+import { ensureToolMetadataLoaded, useLazyToolMetadata } from '@/services/lazyToolMetadata';
 import { usePwa } from '@/hooks/usePwa';
 import { getRecentFiles, RECENT_FILES_EVENT } from '@/services/recentFilesStore';
 import { activityTracker } from '@/services/ActivityTracker';
 import { resolveMenuIcon } from './toolIcons';
 import { deduplicateSearchableTools, rankToolSearch } from './toolSearch';
+import { prefetchTool, prefetchSection, prefetchCommandPalette } from '@/utils/lazyPrefetch';
 
 export interface MenuItem { id: string; label: string; icon: React.FC<{ size?: number; className?: string }>; externalUrl?: string; }
 export interface MenuSection {
@@ -1154,7 +1156,11 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
         return sections;
     }, [hiddenIds, domainFilter]);
 
+    const hasSearchQuery = searchQuery.trim().length > 0;
+    const { ready: metaReady, getMeta } = useLazyToolMetadata(hasSearchQuery);
+
     const allItems = useMemo(() => {
+        if (!hasSearchQuery) return [];
         const raw: {
             id: string;
             label: string;
@@ -1162,7 +1168,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
             sectionId: string;
             sectionLabel: string;
             externalUrl?: string;
-            meta?: ReturnType<typeof getToolMetadata>;
+            meta?: ToolMetadata;
         }[] = [];
         for (const section of filteredSections) {
             if (section.id === 'home') continue;
@@ -1172,7 +1178,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                         ...item,
                         sectionId: section.id,
                         sectionLabel: section.label,
-                        meta: getToolMetadata(item.id),
+                        meta: getMeta(item.id),
                     });
                 }
             } else {
@@ -1183,12 +1189,12 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                     sectionId: section.id,
                     sectionLabel: section.label,
                     externalUrl: section.externalUrl,
-                    meta: getToolMetadata(section.id),
+                    meta: getMeta(section.id),
                 });
             }
         }
         return deduplicateSearchableTools(raw);
-    }, [filteredSections]);
+    }, [filteredSections, hasSearchQuery, metaReady, getMeta]);
 
     const searchResults = useMemo(() => {
         return rankToolSearch(allItems, searchQuery, { limit: 60 });
@@ -1197,6 +1203,13 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
     useEffect(() => {
         setSearchActiveIdx(0);
     }, [searchQuery]);
+
+    useEffect(() => {
+        const activeHit = searchResults[searchActiveIdx] || searchResults[0];
+        if (activeHit && !activeHit.externalUrl) {
+            prefetchTool(activeHit.id);
+        }
+    }, [searchResults, searchActiveIdx]);
 
     const handleSelectSearchResult = useCallback((item: (typeof allItems)[number]) => {
         if (item.externalUrl) {
@@ -1265,8 +1278,11 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                     className={`flex items-center min-w-0 no-underline group ${collapsed ? 'justify-center' : 'gap-2.5'}`}
                 >
                     <img
-                        src="https://my--files.s3.us-east-1.amazonaws.com/Logo/ZEZHA-only-LOGO-PNG.png"
+                        src="/zezha-logo-128.png"
                         alt="Zezha Tools Logo"
+                        width={28}
+                        height={28}
+                        decoding="async"
                         onError={(e) => {
                             const img = e.currentTarget;
                             img.onerror = null;
@@ -1313,6 +1329,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                             type="text"
                             placeholder="Search tools..."
                             value={searchQuery}
+                            onFocus={() => void ensureToolMetadataLoaded()}
                             onChange={e => setSearchQuery(e.target.value)}
                             onKeyDown={(e) => {
                                 if (e.key === 'Escape') {
@@ -1339,6 +1356,8 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                         ) : onOpenCommandPalette && (
                             <button
                                 type="button"
+                                onMouseEnter={prefetchCommandPalette}
+                                onFocus={prefetchCommandPalette}
                                 onClick={onOpenCommandPalette}
                                 title="Quick Jump (Ctrl+K)"
                                 className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-500 bg-white border border-slate-200 rounded hover:border-primary/40 hover:text-primary transition-colors cursor-pointer"
@@ -1368,7 +1387,10 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                     <button
                                         key={`${item.sectionId}-${item.id}`}
                                         type="button"
-                                        onMouseEnter={() => setSearchActiveIdx(idx)}
+                                        onMouseEnter={() => {
+                                            setSearchActiveIdx(idx);
+                                            if (!item.externalUrl) prefetchTool(item.id);
+                                        }}
                                         onClick={() => handleSelectSearchResult(item)}
                                         className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors rounded-md text-left cursor-pointer ${
                                             isActive
@@ -1412,6 +1434,8 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                 return (
                                     <button
                                         key={`fav-${tool.id}`}
+                                        onMouseEnter={() => prefetchTool(tool.id)}
+                                        onFocus={() => prefetchTool(tool.id)}
                                         onClick={() => { onSelectSection(tool.sectionId); onSelectTool(tool.id); onClose(); }}
                                         className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-all rounded-md mb-0.5 ${
                                             isActive
@@ -1470,6 +1494,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                 ) : (
                                     <button
                                         data-sidebar-id={section.id}
+                                        onMouseEnter={() => prefetchSection(section.id)}
                                         onClick={() => handleSectionClick(section)}
                                         title={collapsed ? section.label : undefined}
                                         className={`w-full flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'justify-between px-3 py-2.5'} text-[13px] font-bold tracking-tight transition-all duration-150 rounded-r-lg ${isActiveSection
@@ -1515,6 +1540,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                     <button
                                         type="button"
                                         data-sidebar-id="recent"
+                                        onMouseEnter={() => prefetchSection('recent')}
                                         onClick={() => {
                                             setExpandedSections(new Set());
                                             onSelectSection('recent');
@@ -1558,6 +1584,9 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                                     href={`/${section.id}/${item.id}`}
                                                     key={item.id}
                                                     data-sidebar-id={item.id}
+                                                    onMouseEnter={() => prefetchTool(item.id)}
+                                                    onFocus={() => prefetchTool(item.id)}
+                                                    onTouchStart={() => prefetchTool(item.id)}
                                                     onClick={(e) => {
                                                         e.preventDefault();
                                                         handleToolClick(section.id, item.id);

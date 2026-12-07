@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { jsPDF } from 'jspdf';
 import { Receipt, Download, Plus, Trash2, TrendingUp } from 'lucide-react';
 import { ToolShell } from '../shared/ToolShell';
 import {
@@ -97,7 +96,8 @@ export const BusinessSuiteStudio: React.FC<{ preset?: BusinessSuitePreset }> = (
   const taxAmt = (subtotal * taxRate) / 100;
   const total = subtotal + taxAmt;
 
-  const exportDocPdf = () => {
+  const exportDocPdf = async () => {
+    const { jsPDF } = await import('jspdf');
     const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
     pdf.setFontSize(22);
     pdf.setTextColor(79, 70, 229);

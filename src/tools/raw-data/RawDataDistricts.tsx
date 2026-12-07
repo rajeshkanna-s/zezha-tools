@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Map } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { indianDistrictsData } from './indianDistrictsData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Map } from 'lucide-react';import { indianDistrictsData } from './indianDistrictsData';
 import { useRawDataPagination, RawDataPaginationBar } from './RawDataPagination';
 
 interface Props { onBack: () => void; }
@@ -16,8 +12,8 @@ export const RawDataDistricts: React.FC<Props> = ({ onBack }) => {
     const cols = ['S.No', 'District', 'State', 'Population', 'Area (sq km)', 'Literacy', 'Headquarters', 'Category'];
     const row = (r: typeof indianDistrictsData[0]) => [r.sNo, r.district, r.state, r.population, r.area, r.literacy, r.headquarters, r.category];
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'District': r.district, 'State': r.state, 'Population': r.population, 'Area (sq km)': r.area, 'Literacy': r.literacy, 'Headquarters': r.headquarters, 'Category': r.category }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Districts'); XLSX.writeFile(wb, 'Indian_Districts.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(16); doc.text('Indian Districts', 14, 20); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28); autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 8 }, headStyles: { fillColor: [16, 185, 129] } }); doc.save('Indian_Districts.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'District': r.district, 'State': r.state, 'Population': r.population, 'Area (sq km)': r.area, 'Literacy': r.literacy, 'Headquarters': r.headquarters, 'Category': r.category }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Districts'); XLSX.writeFile(wb, 'Indian_Districts.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(16); doc.text('Indian Districts', 14, 20); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28); autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 8 }, headStyles: { fillColor: [16, 185, 129] } }); doc.save('Indian_Districts.pdf'); };
     const catColor = (c: string) => c === 'Metro' ? 'bg-purple-100 text-purple-800' : c === 'Tier 1' ? 'bg-blue-100 text-blue-800' : c === 'Tier 2' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-800';
 
     return (

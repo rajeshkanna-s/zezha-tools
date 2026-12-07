@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Clock } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { statutoryDueDatesData } from './statutoryDueDatesData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Clock } from 'lucide-react';import { statutoryDueDatesData } from './statutoryDueDatesData';
 
 interface Props { onBack: () => void; }
 
@@ -23,11 +19,11 @@ export const RawDataStatutoryDueDates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof statutoryDueDatesData[0]) => [r.sNo, r.obligation, r.dueDate, r.frequency, r.applicableLaw, r.lateFee, r.department, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, Obligation: r.obligation, 'Due Date': r.dueDate, Frequency: r.frequency, Law: r.applicableLaw, 'Late Fee': r.lateFee, Dept: r.department, Remarks: r.remarks })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Due Dates'); XLSX.writeFile(wb, 'Statutory_Due_Dates.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Statutory Payment Due Dates — HR & Finance', 14, 18);
         doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 25);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 30, styles: { fontSize: 6.5 }, headStyles: { fillColor: [220, 38, 38] } });

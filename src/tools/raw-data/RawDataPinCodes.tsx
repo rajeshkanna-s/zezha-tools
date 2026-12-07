@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, MapPin } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { indianPinCodesData } from './indianPinCodesData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, MapPin } from 'lucide-react';import { indianPinCodesData } from './indianPinCodesData';
 import { useRawDataPagination, RawDataPaginationBar } from './RawDataPagination';
 
 interface Props { onBack: () => void; }
@@ -16,8 +12,8 @@ export const RawDataPinCodes: React.FC<Props> = ({ onBack }) => {
     const cols = ['S.No', 'PIN Code', 'Office Name', 'District', 'State', 'Delivery Type', 'Region', 'Division'];
     const row = (r: typeof indianPinCodesData[0]) => [r.sNo, r.pinCode, r.officeName, r.district, r.state, r.deliveryType, r.region, r.divisionName];
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => { const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'PIN Code': r.pinCode, 'Office Name': r.officeName, 'District': r.district, 'State': r.state, 'Delivery Type': r.deliveryType, 'Region': r.region, 'Division': r.divisionName }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'PIN Codes'); XLSX.writeFile(wb, 'Indian_PIN_Codes.xlsx'); };
-    const handlePDF = () => { const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(16); doc.text('Indian PIN Codes', 14, 20); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28); autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 8 }, headStyles: { fillColor: [79, 70, 229] } }); doc.save('Indian_PIN_Codes.pdf'); };
+    const handleExcel = async () => { const XLSX = await import('xlsx'); const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ 'S.No': r.sNo, 'PIN Code': r.pinCode, 'Office Name': r.officeName, 'District': r.district, 'State': r.state, 'Delivery Type': r.deliveryType, 'Region': r.region, 'Division': r.divisionName }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'PIN Codes'); XLSX.writeFile(wb, 'Indian_PIN_Codes.xlsx'); };
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]); const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(16); doc.text('Indian PIN Codes', 14, 20); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 28); autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 35, styles: { fontSize: 8 }, headStyles: { fillColor: [79, 70, 229] } }); doc.save('Indian_PIN_Codes.pdf'); };
 
     return (
         <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500">

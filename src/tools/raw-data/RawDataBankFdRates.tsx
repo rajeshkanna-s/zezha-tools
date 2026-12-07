@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Building } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { bankFdRatesData } from './bankFdRatesData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Building } from 'lucide-react';import { bankFdRatesData } from './bankFdRatesData';
 
 interface Props { onBack: () => void; }
 
@@ -23,11 +19,11 @@ export const RawDataBankFdRates: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof bankFdRatesData[0]) => [r.sNo, r.bankName, r.bankType, r.tenure91to180days || '-', r.tenure181daysTo1yr || '-', r.tenure1yr, r.tenure1to2yr, r.tenure2to3yr, r.tenure3to5yr, r.tenure5to10yr, '+' + r.seniorCitizenExtra + '%', r.taxSaverFD];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, Bank: r.bankName, Type: r.bankType, '91-180d': r.tenure91to180days, '181d-1yr': r.tenure181daysTo1yr, '1yr': r.tenure1yr, '1-2yr': r.tenure1to2yr, '2-3yr': r.tenure2to3yr, '3-5yr': r.tenure3to5yr, '5yr+': r.tenure5to10yr, 'Sr Citizen Extra': r.seniorCitizenExtra, 'Tax Saver 5yr': r.taxSaverFD, Remarks: r.remarks })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'FD Rates'); XLSX.writeFile(wb, 'Bank_FD_Rates.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Bank FD Interest Rates — Comparison', 14, 18);
         doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 25);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 30, styles: { fontSize: 6.5 }, headStyles: { fillColor: [79, 70, 229] } });

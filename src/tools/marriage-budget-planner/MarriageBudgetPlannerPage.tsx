@@ -1,8 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { Heart, Download, Plus, Trash2, Edit2, CheckCircle2, Filter, BarChart3, TrendingUp, AlertTriangle, Search, X, IndianRupee, Wallet, PiggyBank, Clock } from 'lucide-react';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 
 // ── Indian Marriage Categories (grouped) ──
 const CATEGORIES = [
@@ -264,7 +262,11 @@ export const MarriageBudgetPlannerPage: React.FC = () => {
         return GROUPS.map(g => ({ group: g, ...stats[g], pct: totalSpent > 0 ? (stats[g].spent / totalSpent) * 100 : 0 })).filter(g => g.count > 0).sort((a, b) => b.spent - a.spent);
     }, [expenses, totalSpent]);
 
-    const generatePDF = () => {
+    const generatePDF = async () => {
+        const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+            import('jspdf'),
+            import('jspdf-autotable'),
+        ]);
         const doc = new jsPDF();
         doc.setFontSize(20); doc.text('Marriage Budget Report', 14, 22);
         doc.setFontSize(11);

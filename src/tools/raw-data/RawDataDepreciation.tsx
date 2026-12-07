@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, TrendingDown } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { depreciationRatesData } from './depreciationRatesData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, TrendingDown } from 'lucide-react';import { depreciationRatesData } from './depreciationRatesData';
 
 interface Props { onBack: () => void; }
 
@@ -23,11 +19,11 @@ export const RawDataDepreciation: React.FC<Props> = ({ onBack }) => {
     const row = (r: typeof depreciationRatesData[0]) => [r.sNo, r.block, r.assetType, r.description, r.wdvRate, r.slmRate, r.remarks];
 
     const handleCopy = () => { navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2000); };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, Block: r.block, 'Asset Type': r.assetType, Description: r.description, 'WDV Rate': r.wdvRate, 'SLM Rate': r.slmRate, Remarks: r.remarks })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Depreciation'); XLSX.writeFile(wb, 'Depreciation_Rates_IT_Act.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('Depreciation Rates — IT Act, Schedule II', 14, 18);
         doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 25);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 30, styles: { fontSize: 7 }, headStyles: { fillColor: [5, 150, 105] } });

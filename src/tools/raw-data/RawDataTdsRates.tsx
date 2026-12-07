@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Receipt } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { tdsRatesData } from './tdsRatesData';
+import { ArrowLeft, Search, Copy, CheckCircle2, Database, TableProperties, Receipt } from 'lucide-react';import { tdsRatesData } from './tdsRatesData';
 
 interface Props { onBack: () => void; }
 
@@ -25,11 +21,11 @@ export const RawDataTdsRates: React.FC<Props> = ({ onBack }) => {
         navigator.clipboard.writeText([cols.join('\t'), ...filtered.map(r => row(r).join('\t'))].join('\n'));
         setCopied(true); setTimeout(() => setCopied(false), 2000);
     };
-    const handleExcel = () => {
+    const handleExcel = async () => { const XLSX = await import('xlsx');
         const ws = XLSX.utils.json_to_sheet(filtered.map(r => ({ '#': r.sNo, 'Section': r.section, 'Nature': r.nature, 'Threshold': r.thresholdPerYear, 'Individual/HUF': r.individualHUF, 'Other': r.otherThanIndividual, 'No PAN': r.noPAN, 'Remarks': r.remarks })));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'TDS Rates'); XLSX.writeFile(wb, 'TDS_Rate_Chart_FY2025-26.xlsx');
     };
-    const handlePDF = () => {
+    const handlePDF = async () => { const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
         const doc = new jsPDF({ orientation: 'landscape' }); doc.setFontSize(14); doc.text('TDS Rate Chart — FY 2025-26', 14, 18);
         doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleDateString()} | ${tdsRatesData.length} sections`, 14, 25);
         autoTable(doc, { head: [cols], body: filtered.map(r => row(r).map(String)), startY: 30, styles: { fontSize: 6.5 }, headStyles: { fillColor: [220, 38, 38] } });
