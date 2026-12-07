@@ -520,6 +520,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://zezhatools.com/investments/pf-calculator</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://zezhatools.com/investments/fd-calculator</loc>
     <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>

@@ -150,6 +150,7 @@ const RAW_MENU_SECTIONS: MenuSection[] = [
     {
         id: 'investments', label: 'Investments', icon: Coins,
         items: [
+            { id: 'pf-calculator', label: 'PF / EPF Calculator', icon: Landmark },
             { id: 'fd-calculator', label: 'FD Calculator', icon: PiggyBank },
             { id: 'rd-calculator', label: 'RD Calculator', icon: PiggyBank },
             { id: 'sip-calculator', label: 'SIP Calculator', icon: TrendingUp },

@@ -30,7 +30,7 @@ const TOP_SEO_GUIDE_IDS = new Set([
   'edit-pdf', 'compress-pdf', 'merge-pdf', 'split-pdf', 'pdf-to-image',
   'image-to-pdf', 'word-to-pdf', 'remove-background', 'compress-image',
   'photo-editor', 'image-crop', 'audio-trimmer', 'video-trim', 'video-to-gif',
-  'emi-calculator', 'loan-calculator', 'sip-calculator', 'fd-calculator',
+  'emi-calculator', 'loan-calculator', 'sip-calculator', 'fd-calculator', 'pf-calculator',
   'gst-vat-calculator', 'income-tax-estimator', 'tds-calculator',
   'bmi-calculator', 'age-calculator', 'qr-generator', 'password-generator',
 ]);
@@ -89,6 +89,7 @@ const NewRegimeTaxCalculator = lazyWithPrefetch(() => import('./calculators/NewR
 const TaxCompareCalculator = lazyWithPrefetch(() => import('./calculators/TaxCompareCalculator').then(m => ({ default: m.TaxCompareCalculator })));
 const RdCalculator = lazyWithPrefetch(() => import('./calculators/RdCalculator').then(m => ({ default: m.RdCalculator })));
 const SipCalculator = lazyWithPrefetch(() => import('./calculators/SipCalculator').then(m => ({ default: m.SipCalculator })));
+const PfCalculator = lazyWithPrefetch(() => import('./calculators/PfCalculator').then(m => ({ default: m.PfCalculator })));
 const PreciousMetalsCalculator = lazyWithPrefetch(() => import('./calculators/PreciousMetalsCalculator').then(m => ({ default: m.PreciousMetalsCalculator })));
 const TdsCalculator = lazyWithPrefetch(() => import('./calculators/TdsCalculator').then(m => ({ default: m.TdsCalculator })));
 const ValueOfPercentageCalculator = lazyWithPrefetch(() => import('./calculators/ValueOfPercentageCalculator').then(m => ({ default: m.ValueOfPercentageCalculator })));
@@ -235,6 +236,7 @@ export const TOOL_COMPONENTS: Record<string, React.ComponentType<any>> = {
   'ltv-calculator': LtvCalculator,
   'standard-calculator': StandardCalculator,
   // Investments
+  'pf-calculator': PfCalculator,
   'fd-calculator': FdCalculator,
   'rd-calculator': RdCalculator,
   'sip-calculator': SipCalculator,

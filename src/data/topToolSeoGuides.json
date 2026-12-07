@@ -645,6 +645,44 @@
       }
     ]
   },
+  "pf-calculator": {
+    "heading": "How Indian EPF / PF Interest & 2026 Rules Work",
+    "howToSteps": [
+      {
+        "title": "Enter Basic + DA & Pick Your PF Ceiling Mode",
+        "detail": "Choose Actual Basic + New ₹25,000 EPS Cap (effective Sep 17, 2026), Capped ₹25,000, Legacy ₹15,000, or No-EPS (100% Employer 12% to EPF)."
+      },
+      {
+        "title": "Configure Salary Hike, VPF & Retirement Age",
+        "detail": "Model annual Basic+DA hikes, Voluntary PF (VPF) top-ups, and existing EPF corpus using EPFO's exact Para 60 monthly running balance method (8.25% p.a., credited annually on March 31)."
+      },
+      {
+        "title": "Check Rule 9D Tax, Passbook, EPS Pension & Export",
+        "detail": "Inspect dual-bucket Rule 9D tax if Employee EPF+VPF crosses ₹2.5 Lakh/year, verify your Apr–Mar passbook interest, estimate monthly EPS-95 pension, and export the full schedule to Excel or CSV."
+      }
+    ],
+    "privacyHighlight": "Every EPF, VPF, EPS pension, and tax calculation executes 100% inside your browser — your salary, UAN details, and PF corpus are never sent to any server.",
+    "relatedTools": [
+      { "id": "epf-interest-rates", "label": "EPF Interest Rate History" },
+      { "id": "sip-calculator", "label": "SIP Calculator" },
+      { "id": "fd-calculator", "label": "FD Calculator" },
+      { "id": "income-tax-estimator", "label": "Income Tax Estimator" }
+    ],
+    "faqs": [
+      {
+        "q": "What is the latest official EPFO interest rate and wage ceiling in India?",
+        "a": "The official EPFO interest rate is 8.25% per annum (notified for FY 2024–25 and FY 2025–26). Effective September 17, 2026 (Notification S.O. 5109(E)), the statutory EPF/EPS wage ceiling rose from ₹15,000 to ₹25,000/month, lifting capped monthly EPS contribution from ₹1,250 to ₹2,083 and capped employee EPF from ₹1,800 to ₹3,000."
+      },
+      {
+        "q": "How does EPFO calculate PF interest under Para 60?",
+        "a": "EPFO computes interest every month on the monthly running balance at (Annual Rate ÷ 12) — 0.6875%/month at 8.25% — but credits the accumulated 12-month total only once at the end of the financial year (March 31). That is why EPF compounds annually, not monthly."
+      },
+      {
+        "q": "When does EPF/VPF interest become taxable under the ₹2.5 Lakh rule?",
+        "a": "Under Income Tax Rule 9D, if your own annual Employee EPF + VPF contributions exceed ₹2,50,000 in a financial year, interest earned on the excess portion is tracked in a separate Taxable Contribution Account and taxed annually at your slab rate. Employer EPF contributions do not count toward the ₹2.5 Lakh limit (they have a separate ₹7.5 Lakh aggregate perquisite cap under Section 17(2)(vii))."
+      }
+    ]
+  },
   "fd-calculator": {
     "heading": "How to Calculate Fixed Deposit (FD) Maturity & Interest",
     "howToSteps": [

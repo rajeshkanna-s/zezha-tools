@@ -17,6 +17,30 @@ export const TOOL_METADATA_MAP: Record<string, ToolMetadata> = {
   // ═══════════════════════════════════════════════════════════════
   // INVESTMENTS
   // ═══════════════════════════════════════════════════════════════
+  'pf-calculator': {
+    id: 'pf-calculator',
+    title: 'Indian PF / EPF Calculator (2026) — 8.25% Interest, ₹25K Ceiling, VPF & EPS Pension',
+    shortTitle: 'PF / EPF Calculator',
+    sectionId: 'investments',
+    sectionLabel: 'Investments',
+    url: '/investments/pf-calculator',
+    description: 'Calculate Indian EPF & VPF retirement corpus using official EPFO Para 60 monthly running-balance math (8.25% rate, Sep 2026 ₹25,000 wage ceiling), Rule 9D ₹2.5L tax tracker, FY passbook interest verifier, EPS-95 monthly pension & Section 192A TDS checker.',
+    keywords: [
+      'pf calculator', 'epf calculator', 'indian pf calculator', 'epf interest calculator 2026',
+      'epfo interest rate 8.25', 'pf 25000 wage ceiling calculator', 'vpf calculator',
+      'eps pension calculator', 'epf passbook interest calculation', 'pf 2.5 lakh tax rule calculator',
+      'epf withdrawal tds calculator', 'pf maturity calculator india'
+    ],
+    category: 'FinanceApplication',
+    features: [
+      'Official 8.25% EPFO rate & Para 60 monthly running-balance interest credit (March 31)',
+      'New ₹25,000 statutory wage ceiling (w.e.f. Sep 17, 2026) vs legacy ₹15,000 & No-EPS modes',
+      'VPF extra contribution & Rule 9D dual-account ₹2.5L annual tax tracker',
+      'Single-FY Passbook Interest Verifier (Apr–Mar) with mid-year withdrawal impact',
+      'EPS-95 monthly pension estimator & Section 192A premature withdrawal TDS checker',
+      'Export year-by-year EPF schedule to Excel (.xlsx) or CSV locally'
+    ]
+  },
   'precious-metals-calculator': {
     id: 'precious-metals-calculator',
     title: 'Gold & Silver Live Rates, GST Jewellery & Investment Calculator (IBJA)',
