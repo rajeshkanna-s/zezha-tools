@@ -631,7 +631,7 @@ export const MathScienceUnitStudio: React.FC<{ preset?: MathSciencePreset }> = (
               <CalcStatCard label="Median" value={fmtNum(median, 4)} tone="violet" />
               <CalcStatCard label="Mode" value={modes.length ? modes.join(', ') : 'None'} hint={modes.length ? `${maxF}× frequency` : 'All unique'} tone="sky" />
               <CalcStatCard label="Min / Max" value={`${fmtNum(min)} / ${fmtNum(max)}`} hint={`Range: ${fmtNum(max - min)}`} tone="emerald" />
-              <CalcStatCard label="Std Deviation (σ)" value={fmtNum(stdDev, 4)} hint={`Variance: ${fmtNum(variance, 2)}`} tone="amber" />
+              <CalcStatCard label="Std Deviation (SD)" value={fmtNum(stdDev, 4)} hint={`Variance: ${fmtNum(variance, 2)}`} tone="amber" />
             </div>
           </div>
         );

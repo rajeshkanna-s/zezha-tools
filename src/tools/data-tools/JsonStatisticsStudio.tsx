@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Braces, BarChart2 } from 'lucide-react';
 import { diffLines } from 'diff';
 import { ToolShell, CopyBtn } from '../shared/ToolShell';
+import { CalcHero, CalcStatCard, CalcPresetPills, CalcTable, fmtNum } from '../shared/CalcUI';
 
 export type JsonStatsPreset =
   | 'json-studio' | 'json-viewer' | 'json-schema' | 'json-diff'
@@ -107,8 +108,11 @@ export const JsonStatisticsStudio: React.FC<{ preset?: JsonStatsPreset }> = ({ p
       n, sum, mean, median,
       mode: maxF > 1 ? modes.join(', ') : 'None',
       min: nums[0], max: nums[n - 1], range: nums[n - 1] - nums[0],
+      popVar, sampVar,
       popSd: Math.sqrt(popVar), sampSd: Math.sqrt(sampVar),
-      q1: pAt(25), q3: pAt(75), customP: pAt(pct),
+      q1: pAt(25), q3: pAt(75), iqr: pAt(75) - pAt(25),
+      p10: pAt(10), p50: pAt(50), p90: pAt(90), p95: pAt(95), p99: pAt(99),
+      customP: pAt(pct),
     };
   }, [numsText, pct]);
 
@@ -169,35 +173,91 @@ export const JsonStatisticsStudio: React.FC<{ preset?: JsonStatsPreset }> = ({ p
     <ToolShell title={cfg.title} subtitle={cfg.subtitle} icon={isStats ? BarChart2 : Braces} gradient="from-indigo-500 to-violet-600 shadow-indigo-200">
       {isStats ? (
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
-            <label className="text-xs font-bold text-slate-700 block">Numbers (comma, space, or newline separated)
-              <textarea value={numsText} onChange={(e) => setNumsText(e.target.value)} rows={4} className="mt-1.5 w-full p-3 border border-slate-200 rounded-xl font-mono text-xs" />
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+            <CalcPresetPills
+              label="Sample Datasets"
+              options={[
+                { label: 'Test Scores', onClick: () => setNumsText('72, 78, 81, 84, 85, 88, 90, 91, 94, 97') },
+                { label: 'API Latency (ms)', onClick: () => setNumsText('42, 45, 48, 51, 55, 58, 63, 74, 112, 240') },
+                { label: 'Monthly Sales', onClick: () => setNumsText('12000, 15000, 18000, 22000, 24000, 24000, 29000, 35000, 42000, 58000') },
+              ]}
+            />
+            <label className="text-xs font-bold text-slate-700 block">
+              Dataset Values (comma, space, or newline separated)
+              <textarea
+                value={numsText}
+                onChange={(e) => setNumsText(e.target.value)}
+                rows={3}
+                className="mt-1.5 w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              />
             </label>
             {preset === 'percentile-calculator' && (
-              <label className="text-xs font-semibold text-slate-600 flex items-center gap-2">
-                Target Percentile: {pct}th
-                <input type="range" min={1} max={99} value={pct} onChange={(e) => setPct(Number(e.target.value))} className="accent-indigo-600" />
-              </label>
+              <div className="space-y-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CalcPresetPills
+                    label="Percentile"
+                    options={[25, 50, 75, 90, 95, 99].map((p) => ({ label: `P${p}`, active: pct === p, onClick: () => setPct(p) }))}
+                  />
+                  <span className="text-xs font-black text-indigo-700 tabular-nums">Target: {pct}th percentile</span>
+                </div>
+                <input type="range" min={1} max={99} value={pct} onChange={(e) => setPct(Number(e.target.value))} className="w-full accent-indigo-600 cursor-pointer" />
+              </div>
             )}
           </div>
+
           {stats && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { k: 'Count (N)', v: String(stats.n) },
-                { k: 'Mean', v: stats.mean.toFixed(4) },
-                { k: 'Median', v: stats.median.toFixed(4) },
-                { k: 'Mode', v: stats.mode },
-                { k: 'Sample Std Dev', v: stats.sampSd.toFixed(4) },
-                { k: 'Pop. Std Dev', v: stats.popSd.toFixed(4) },
-                { k: 'Min / Max', v: `${stats.min} / ${stats.max}` },
-                { k: `${pct}th Percentile`, v: stats.customP.toFixed(4) },
-              ].map((m) => (
-                <div key={m.k} className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm">
-                  <span className="text-[11px] font-semibold text-slate-400 uppercase">{m.k}</span>
-                  <p className="text-base font-extrabold text-slate-900 mt-0.5">{m.v}</p>
-                </div>
-              ))}
-            </div>
+            <>
+              <CalcHero
+                label={
+                  preset === 'standard-deviation'
+                    ? 'Sample Standard Deviation (s)'
+                    : preset === 'percentile-calculator'
+                    ? `${pct}th Percentile (P${pct})`
+                    : 'Arithmetic Mean (Average)'
+                }
+                value={
+                  preset === 'standard-deviation'
+                    ? fmtNum(stats.sampSd, 4)
+                    : preset === 'percentile-calculator'
+                    ? fmtNum(stats.customP, 4)
+                    : fmtNum(stats.mean, 4)
+                }
+                badge={`N = ${stats.n} values`}
+                sublabel={
+                  preset === 'standard-deviation'
+                    ? `Population SD: ${fmtNum(stats.popSd, 4)} · Sample Variance: ${fmtNum(stats.sampVar, 4)} · Mean: ${fmtNum(stats.mean, 4)}`
+                    : preset === 'percentile-calculator'
+                    ? `Median (P50): ${fmtNum(stats.median, 4)} · P90: ${fmtNum(stats.p90, 4)} · P95: ${fmtNum(stats.p95, 4)}`
+                    : `Median: ${fmtNum(stats.median, 4)} · Sum: ${fmtNum(stats.sum, 2)} · Range: ${fmtNum(stats.range, 2)}`
+                }
+                tone={preset === 'standard-deviation' ? 'violet' : preset === 'percentile-calculator' ? 'sky' : 'indigo'}
+                copyText={`Count: ${stats.n} | Sum: ${stats.sum} | Mean: ${stats.mean.toFixed(4)} | Median: ${stats.median.toFixed(4)} | Sample SD: ${stats.sampSd.toFixed(4)} | Pop SD: ${stats.popSd.toFixed(4)} | P${pct}: ${stats.customP.toFixed(4)}`}
+                secondary={[
+                  { label: 'Mean', value: fmtNum(stats.mean, 4) },
+                  { label: 'Median (Q2)', value: fmtNum(stats.median, 4) },
+                  { label: 'Sample SD', value: fmtNum(stats.sampSd, 4) },
+                ]}
+              />
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <CalcStatCard label="Count (N)" value={String(stats.n)} hint={`Sum: ${fmtNum(stats.sum, 2)}`} tone="indigo" />
+                <CalcStatCard label="Min / Max" value={`${fmtNum(stats.min)} / ${fmtNum(stats.max)}`} hint={`Range: ${fmtNum(stats.range, 2)}`} tone="emerald" />
+                <CalcStatCard label="Mode" value={stats.mode} hint="Most frequent value" tone="sky" />
+                <CalcStatCard label="Interquartile (IQR)" value={fmtNum(stats.iqr, 4)} hint={`Q1 ${fmtNum(stats.q1, 2)} – Q3 ${fmtNum(stats.q3, 2)}`} tone="violet" />
+                <CalcStatCard label="Sample SD (s)" value={fmtNum(stats.sampSd, 4)} hint={`Var: ${fmtNum(stats.sampVar, 2)}`} tone="amber" copyText={stats.sampSd.toFixed(4)} />
+                <CalcStatCard label="Population SD" value={fmtNum(stats.popSd, 4)} hint={`Var: ${fmtNum(stats.popVar, 2)}`} tone="slate" copyText={stats.popSd.toFixed(4)} />
+                <CalcStatCard label={`${pct}th Percentile`} value={fmtNum(stats.customP, 4)} hint={`P${pct} interpolated`} tone="sky" copyText={stats.customP.toFixed(4)} />
+                <CalcStatCard label="Coeff. of Variation" value={stats.mean !== 0 ? `${((stats.sampSd / Math.abs(stats.mean)) * 100).toFixed(2)}%` : '—'} hint="SD ÷ Mean" tone="rose" />
+              </div>
+
+              <CalcTable
+                title="Five-Number Summary & Key Percentiles"
+                headers={['Metric', 'Min', 'Q1 (P25)', 'Median (P50)', 'Q3 (P75)', 'P90', 'P95', 'Max']}
+                rows={[
+                  ['Value', fmtNum(stats.min, 2), fmtNum(stats.q1, 2), fmtNum(stats.median, 2), fmtNum(stats.q3, 2), fmtNum(stats.p90, 2), fmtNum(stats.p95, 2), fmtNum(stats.max, 2)],
+                ]}
+              />
+            </>
           )}
         </div>
       ) : preset === 'json-diff' ? (

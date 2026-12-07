@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Share2, Download, MessageSquare } from 'lucide-react';
 import { ToolShell, FileDropArea, CopyBtn } from '../shared/ToolShell';
+import { CalcHero, CalcStatCard, fmtNum } from '../shared/CalcUI';
 import { canvasToBlob, downloadBlob, loadImageElement } from '../shared/download';
 
 export type SocialPreset =
@@ -133,27 +134,118 @@ export const SocialMediaStudio: React.FC<{ preset?: SocialPreset }> = ({ preset 
       icon={isText ? MessageSquare : Share2}
       gradient="from-pink-500 to-violet-600 shadow-pink-200"
     >
-      {isText ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-          <textarea value={postText} onChange={(e) => setPostText(e.target.value)} rows={6} className="w-full p-3 border border-slate-200 rounded-xl text-xs" />
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            {[
-              ['X / Twitter', 280], ['Threads', 500], ['Instagram', 2200], ['LinkedIn', 3000],
-            ].map(([name, limit]) => (
-              <div key={String(name)} className={`p-3 rounded-xl border ${postText.length > Number(limit) ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-slate-50 border-slate-100 text-slate-700'}`}>
-                <strong>{name}:</strong> {postText.length} / {limit}
+      {isText ? (() => {
+        const chars = postText.length;
+        const words = postText.trim() ? postText.trim().split(/\s+/).length : 0;
+        const hashtags = (postText.match(/#[a-zA-Z0-9_]+/g) || []).length;
+        const mentions = (postText.match(/@[a-zA-Z0-9_]+/g) || []).length;
+        const platforms = [
+          { name: 'X / Twitter', limit: 280 },
+          { name: 'Bluesky', limit: 300 },
+          { name: 'Threads', limit: 500 },
+          { name: 'Instagram Caption', limit: 2200 },
+          { name: 'LinkedIn Post', limit: 3000 },
+          { name: 'YouTube Title', limit: 100 },
+          { name: 'SMS Segment', limit: 160 },
+          { name: 'SEO Meta Desc', limit: 160 },
+        ];
+        const fitsCount = platforms.filter((p) => chars <= p.limit).length;
+
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700">Post / Caption Text</label>
+                <button type="button" onClick={() => setPostText('')} className="text-xs font-semibold text-slate-400 hover:text-rose-500 cursor-pointer">
+                  Clear
+                </button>
               </div>
-            ))}
-          </div>
-          <div className="space-y-2">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-slate-600">Formatted Output</span>
-              <CopyBtn text={formattedText} />
+              <textarea
+                value={postText}
+                onChange={(e) => setPostText(e.target.value)}
+                rows={5}
+                placeholder="Write or paste your social media post..."
+                className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              />
             </div>
-            <pre className="p-3 rounded-xl bg-slate-50 text-xs whitespace-pre-wrap">{formattedText}</pre>
+
+            <CalcHero
+              label={preset === 'thread-splitter' ? 'Thread Split Summary' : 'Live Character & Word Count'}
+              value={preset === 'thread-splitter' ? `${threadPosts.length} Thread ${threadPosts.length === 1 ? 'Post' : 'Posts'}` : `${fmtNum(chars, 0)} characters`}
+              badge={`${fitsCount} / ${platforms.length} Platforms Fit`}
+              sublabel={`${fmtNum(words, 0)} words · ${hashtags} hashtags · ${mentions} mentions · ~${Math.max(1, Math.ceil(words / 200))} min read`}
+              tone={chars > 280 && preset === 'social-character-counter' ? 'amber' : 'indigo'}
+              copyText={formattedText}
+              secondary={[
+                { label: 'Words', value: fmtNum(words, 0) },
+                { label: 'Hashtags', value: String(hashtags) },
+                { label: 'Mentions', value: String(mentions) },
+              ]}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {platforms.map((p) => {
+                const pct = Math.min(100, (chars / p.limit) * 100);
+                const over = chars > p.limit;
+                const warn = !over && pct >= 85;
+                return (
+                  <div key={p.name} className={`rounded-xl border p-3.5 space-y-2 ${over ? 'bg-rose-50/70 border-rose-200' : 'bg-white border-slate-200/80'}`}>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-800 truncate">{p.name}</span>
+                      <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${over ? 'bg-rose-100 text-rose-700' : warn ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                        {over ? `+${chars - p.limit} over` : `${p.limit - chars} left`}
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div style={{ width: `${pct}%` }} className={`h-full rounded-full transition-all ${over ? 'bg-rose-500' : warn ? 'bg-amber-400' : 'bg-emerald-500'}`} />
+                    </div>
+                    <div className="text-[11px] font-mono font-semibold text-slate-500 tabular-nums">
+                      {chars} / {p.limit}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {preset === 'thread-splitter' ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">Individual Thread Posts ({threadPosts.length})</span>
+                  <CopyBtn text={formattedText} label="Copy All" />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {threadPosts.map((chunk, i) => (
+                    <div key={i} className="bg-white rounded-xl border border-slate-200/80 p-4 space-y-2 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">Post {i + 1} · {chunk.length}/280</span>
+                        <CopyBtn text={chunk} label="Copy" />
+                      </div>
+                      <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{chunk}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : preset !== 'social-character-counter' && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-2.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold text-slate-700">Formatted Output</span>
+                  <CopyBtn text={formattedText} label="Copy Output" />
+                </div>
+                <pre className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">{formattedText}</pre>
+              </div>
+            )}
+
+            {preset === 'social-character-counter' && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <CalcStatCard label="Chars (No Spaces)" value={fmtNum(postText.replace(/\s/g, '').length, 0)} tone="indigo" />
+                <CalcStatCard label="Lines" value={String(postText ? postText.split(/\r?\n/).length : 0)} tone="sky" />
+                <CalcStatCard label="Est. Reading Time" value={`${Math.max(1, Math.ceil(words / 200))} min`} hint="At 200 WPM" tone="emerald" />
+                <CalcStatCard label="Est. Speaking Time" value={`${Math.max(1, Math.ceil(words / 130))} min`} hint="At 130 WPM" tone="violet" />
+              </div>
+            )}
           </div>
-        </div>
-      ) : (
+        );
+      })() : (
         <div className="space-y-4">
           <FileDropArea
             compact
