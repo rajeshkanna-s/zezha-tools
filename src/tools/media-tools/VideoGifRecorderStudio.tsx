@@ -1,5 +1,8 @@
-import React, { useState, useRef } from 'react';
-import { Video, Download, Loader2, Circle, Square, Camera } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  Video, Download, Loader2, Circle, Square, Camera, Play, Pause,
+  Repeat, Volume2, VolumeX, RotateCcw, Scissors, Crop, X, ChevronLeft, ChevronRight
+} from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
 import { canvasToBlob, downloadBlob, formatBytes, loadImageElement } from '../shared/download';
 import { encodeGifInWorker, zipFilesInWorker } from '@/workers/workerHelpers';
@@ -11,57 +14,165 @@ export type VideoMediaPreset =
   | 'screen-recorder' | 'webcam-recorder' | 'voice-recorder' | 'webcam-photo';
 
 const CFG: Record<VideoMediaPreset, { title: string; subtitle: string }> = {
-  'video-inspector': { title: 'Video Inspector', subtitle: 'Inspect video resolution, duration, aspect ratio & file size locally' },
-  'video-frames': { title: 'Extract Video Frames', subtitle: 'Capture frames at intervals from any video and download as ZIP' },
-  'video-thumbnails': { title: 'Video Thumbnail Grid', subtitle: 'Generate storyboard thumbnail previews from video clips' },
-  'video-to-gif': { title: 'Video to GIF Converter', subtitle: 'Convert short video clips into smooth animated GIFs using gifenc' },
-  'gif-maker-media': { title: 'Images to GIF Maker', subtitle: 'Combine multiple images (or a video clip) into an animated GIF in a Web Worker' },
-  'gif-frames': { title: 'GIF Frame Extractor', subtitle: 'Split animated GIF frames into individual PNGs using ImageDecoder' },
-  'video-trim': { title: 'Trim Video', subtitle: 'Trim start and end timestamps and re-encode via MediaRecorder' },
-  'video-crop': { title: 'Crop Video', subtitle: 'Crop video viewport area locally and export WebM' },
-  'video-compress': { title: 'Compress Video', subtitle: 'Re-encode video at lower bitrate and resolution in-browser' },
-  'video-resize': { title: 'Resize Video', subtitle: 'Scale video dimensions to 720p, 480p, or custom width' },
-  'mute-video': { title: 'Mute Video', subtitle: 'Strip audio tracks from video files and export silent WebM' },
-  'video-rotate': { title: 'Rotate Video', subtitle: 'Rotate video clips by 90°, 180°, or 270° client-side' },
-  'video-speed': { title: 'Video Speed Changer', subtitle: 'Adjust video playback speed (0.5× to 2×) and export' },
-  'video-converter': { title: 'Video to WebM Converter', subtitle: 'Transcode browser-playable videos into WebM locally' },
-  'screen-recorder': { title: 'Screen Recorder', subtitle: 'Record your screen or browser tab + mic audio without extensions' },
-  'webcam-recorder': { title: 'Webcam Recorder', subtitle: 'Record webcam video + audio locally and download immediately' },
-  'voice-recorder': { title: 'Voice & Audio Recorder', subtitle: 'Record crisp microphone voice notes and download WebM/audio' },
-  'webcam-photo': { title: 'Webcam Photo Booth', subtitle: 'Take instant photos with your webcam and download PNG' },
+  'video-inspector': { title: 'Video Inspector', subtitle: 'Inspect video resolution, aspect ratio, duration, bitrate & filmstrip frames locally' },
+  'video-frames': { title: 'Extract Video Frames', subtitle: 'Select a timeline range, capture PNG frames at custom FPS & download as ZIP' },
+  'video-thumbnails': { title: 'Video Thumbnail Grid', subtitle: 'Generate crisp storyboard thumbnail contact sheets from any video clip' },
+  'video-to-gif': { title: 'Video to GIF Converter', subtitle: 'Trim exact start/end on filmstrip timeline and convert into smooth GIFs in a Web Worker' },
+  'gif-maker-media': { title: 'Images to GIF Maker', subtitle: 'Combine multiple images or a trimmed video clip into an animated GIF locally' },
+  'gif-frames': { title: 'GIF Frame Extractor', subtitle: 'Split animated GIF frames into individual PNGs and download individually or as ZIP' },
+  'video-trim': { title: 'Video Trimmer', subtitle: 'Drag on the filmstrip timeline to trim start/end, preview with audio & export WebM' },
+  'video-crop': { title: 'Crop Video', subtitle: 'Drag visual crop handles directly over the video preview and export cropped WebM' },
+  'video-compress': { title: 'Compress Video', subtitle: 'Trim & re-encode video at lower bitrate and resolution with real-time size comparison' },
+  'video-resize': { title: 'Resize Video', subtitle: 'Scale video dimensions to 1080p, 720p, 480p, or custom width while preserving audio' },
+  'mute-video': { title: 'Mute Video', subtitle: 'Strip all audio tracks cleanly and export silent WebM video' },
+  'video-rotate': { title: 'Rotate Video', subtitle: 'Rotate video clips by 90°, 180°, or 270° with live preview & audio preservation' },
+  'video-speed': { title: 'Video Speed Changer', subtitle: 'Adjust video playback speed (0.25× to 3×) with instant preview & export' },
+  'video-converter': { title: 'Video to WebM Converter', subtitle: 'Transcode browser-playable videos into clean VP9/VP8 WebM locally' },
+  'screen-recorder': { title: 'Screen Recorder', subtitle: 'Record screen or tab + mic audio with live timer, Pause/Resume & instant download' },
+  'webcam-recorder': { title: 'Webcam Recorder', subtitle: 'Record webcam video + audio with live VU audio meter & instant preview' },
+  'voice-recorder': { title: 'Voice & Audio Recorder', subtitle: 'Record microphone voice notes with live animated waveform meter & instant playback' },
+  'webcam-photo': { title: 'Webcam Photo Booth', subtitle: 'Capture crisp snapshots from your webcam into a downloadable gallery strip' },
 };
 
-export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = ({ preset = 'video-to-gif' }) => {
+function fmtTime(sec: number): string {
+  const s = Math.max(0, sec);
+  const mins = Math.floor(s / 60);
+  const rem = s - mins * 60;
+  return `${mins}:${rem.toFixed(2).padStart(5, '0')}`;
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+// Keep one AudioContext/MediaElementAudioSourceNode per HTMLVideoElement across multiple exports
+const videoAudioGraph = new WeakMap<
+  HTMLVideoElement,
+  { ctx: AudioContext; src: MediaElementAudioSourceNode; dest: MediaStreamAudioDestinationNode }
+>();
+
+export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = ({ preset = 'video-trim' }) => {
   const cfg = CFG[preset];
   const isRecorder = ['screen-recorder', 'webcam-recorder', 'voice-recorder', 'webcam-photo'].includes(preset);
+
   const [file, setFile] = useState<File | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [videoUrl, setVideoUrl] = useState('');
   const [meta, setMeta] = useState<{ w: number; h: number; dur: number } | null>(null);
-  const [fps, setFps] = useState(8);
+  const [filmstrip, setFilmstrip] = useState<string[]>([]);
+
+  // Timeline & playback state
   const [startSec, setStartSec] = useState(0);
-  const [endSec, setEndSec] = useState(4);
-  const [targetW, setTargetW] = useState(480);
-  const [rotDeg, setRotDeg] = useState(90);
-  const [speed, setSpeed] = useState(1.5);
+  const [endSec, setEndSec] = useState(0);
+  const [currentSec, setCurrentSec] = useState(0);
+  const [isPlayingSel, setIsPlayingSel] = useState(false);
+  const [loopSel, setLoopSel] = useState(true);
+  const [muteAudio, setMuteAudio] = useState(preset === 'mute-video');
+
+  // Transform / GIF controls
+  const [fps, setFps] = useState(10);
+  const [targetW, setTargetW] = useState(preset === 'video-to-gif' ? 480 : 720);
+  const [bitrateKbps, setBitrateKbps] = useState(preset === 'video-compress' ? 900 : 2500);
+  const [rotDeg, setRotDeg] = useState(preset === 'video-rotate' ? 90 : 0);
+  const [speed, setSpeed] = useState(preset === 'video-speed' ? 1.5 : 1);
   const [cropBox, setCropBox] = useState({ x: 10, y: 10, w: 80, h: 80 });
+
+  // Export & preview outputs
   const [loading, setLoading] = useState(false);
+  const [progressPct, setProgressPct] = useState(0);
   const [errMsg, setErrMsg] = useState('');
   const [framesOut, setFramesOut] = useState<{ name: string; url: string; blob: Blob }[]>([]);
   const [gifResultUrl, setGifResultUrl] = useState('');
+  const [gifSize, setGifSize] = useState(0);
+  const [exportedVideoUrl, setExportedVideoUrl] = useState('');
+  const [exportedVideoSize, setExportedVideoSize] = useState(0);
+
+  // Recorder state
   const [recording, setRecording] = useState(false);
+  const [pausedRec, setPausedRec] = useState(false);
+  const [recElapsed, setRecElapsed] = useState(0);
   const [recordedUrl, setRecordedUrl] = useState('');
+  const [recordedSize, setRecordedSize] = useState(0);
+  const [snapshots, setSnapshots] = useState<{ url: string; blob: Blob }[]>([]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const cropStageRef = useRef<HTMLDivElement>(null);
   const liveVideoRef = useRef<HTMLVideoElement>(null);
+  const meterCanvasRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const recTimerRef = useRef<number | null>(null);
+  const meterRafRef = useRef<number | null>(null);
+  const timelineDragRef = useRef<null | 'start' | 'end' | 'new' | 'move'>(null);
+  const timelineAnchorRef = useRef(0);
+  const timelineInitRef = useRef<[number, number]>([0, 0]);
+  const cropDragRef = useRef<null | { mode: 'move' | 'nw' | 'ne' | 'sw' | 'se'; startX: number; startY: number; box: { x: number; y: number; w: number; h: number } }>(null);
+
+  useEffect(() => {
+    setMuteAudio(preset === 'mute-video');
+    setRotDeg(preset === 'video-rotate' ? 90 : 0);
+    setSpeed(preset === 'video-speed' ? 1.5 : 1);
+    setTargetW(preset === 'video-to-gif' ? 480 : 720);
+    setBitrateKbps(preset === 'video-compress' ? 900 : 2500);
+  }, [preset]);
+
+  // Cleanup recorder streams & timers on unmount
+  useEffect(() => {
+    return () => {
+      if (recTimerRef.current !== null) clearInterval(recTimerRef.current);
+      if (meterRafRef.current !== null) cancelAnimationFrame(meterRafRef.current);
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  // Generate 10 crisp filmstrip thumbnails in the background using an offscreen video element
+  const generateFilmstrip = useCallback(async (url: string, duration: number) => {
+    if (!duration || duration <= 0) return;
+    const offVid = document.createElement('video');
+    offVid.src = url;
+    offVid.muted = true;
+    offVid.playsInline = true;
+    offVid.preload = 'auto';
+    await new Promise<void>((res) => {
+      offVid.onloadeddata = () => res();
+      offVid.onerror = () => res();
+    });
+    if (!offVid.videoWidth) return;
+
+    const count = 10;
+    const tw = 140;
+    const th = Math.max(48, Math.round((offVid.videoHeight / offVid.videoWidth) * tw));
+    const cv = document.createElement('canvas');
+    cv.width = tw;
+    cv.height = th;
+    const ctx = cv.getContext('2d')!;
+    const thumbs: string[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const t = Math.min(duration - 0.05, (i + 0.5) * (duration / count));
+      offVid.currentTime = Math.max(0, t);
+      await new Promise<void>((res) => {
+        const done = () => { offVid.removeEventListener('seeked', done); res(); };
+        offVid.addEventListener('seeked', done);
+        setTimeout(done, 450);
+      });
+      ctx.drawImage(offVid, 0, 0, tw, th);
+      thumbs.push(cv.toDataURL('image/jpeg', 0.65));
+    }
+    setFilmstrip(thumbs);
+  }, []);
 
   const onFile = (files: File[]) => {
     setErrMsg('');
     if (gifResultUrl) URL.revokeObjectURL(gifResultUrl);
+    if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
     setGifResultUrl('');
+    setExportedVideoUrl('');
     setFramesOut([]);
+    setFilmstrip([]);
+    setIsPlayingSel(false);
+
     if (files.every((x) => x.type.startsWith('image/')) && preset === 'gif-maker-media') {
       setImageFiles(files);
       setFile(null);
@@ -70,11 +181,202 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
     const f = files[0];
     if (!f) return;
     if (videoUrl) URL.revokeObjectURL(videoUrl);
+    const nextUrl = URL.createObjectURL(f);
     setImageFiles([]);
     setFile(f);
-    setVideoUrl(URL.createObjectURL(f));
+    setVideoUrl(nextUrl);
+    setMeta(null);
   };
 
+  // Sync video playback cleanly with [startSec, endSec] selection and speed
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.playbackRate = preset === 'video-speed' ? speed : 1;
+    v.muted = muteAudio;
+  }, [speed, muteAudio, preset]);
+
+  const togglePlaySelection = useCallback(async () => {
+    const v = videoRef.current;
+    if (!v || !meta) return;
+    if (!v.paused) {
+      v.pause();
+      setIsPlayingSel(false);
+      return;
+    }
+    const stopAt = Math.min(meta.dur, Math.max(startSec + 0.1, endSec || meta.dur));
+    if (v.currentTime < startSec || v.currentTime >= stopAt - 0.05) {
+      v.currentTime = startSec;
+    }
+    v.muted = muteAudio;
+    v.playbackRate = preset === 'video-speed' ? speed : 1;
+    try {
+      await v.play();
+      setIsPlayingSel(true);
+    } catch {
+      setIsPlayingSel(false);
+    }
+  }, [meta, startSec, endSec, muteAudio, preset, speed]);
+
+  const handleTimeUpdate = () => {
+    const v = videoRef.current;
+    if (!v || !meta || loading) return;
+    const t = v.currentTime;
+    setCurrentSec(t);
+    const stopAt = Math.min(meta.dur, Math.max(startSec + 0.1, endSec || meta.dur));
+    if (!v.paused && t >= stopAt) {
+      if (loopSel) {
+        v.currentTime = startSec;
+      } else {
+        v.pause();
+        v.currentTime = startSec;
+        setIsPlayingSel(false);
+      }
+    }
+  };
+
+  // Filmstrip drag handlers
+  const clientXToSec = (clientX: number): number => {
+    const el = timelineRef.current;
+    if (!el || !meta) return 0;
+    const r = el.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
+    return Number((frac * meta.dur).toFixed(2));
+  };
+
+  const seekVideoTo = (sec: number) => {
+    const v = videoRef.current;
+    if (v && meta) {
+      const clamped = Math.max(0, Math.min(meta.dur, sec));
+      v.currentTime = clamped;
+      setCurrentSec(clamped);
+    }
+  };
+
+  const onTimelineDown = (e: React.PointerEvent<HTMLDivElement>, forcedMode?: 'start' | 'end' | 'move') => {
+    if (!meta) return;
+    e.stopPropagation();
+    const el = timelineRef.current;
+    if (!el) return;
+    el.setPointerCapture(e.pointerId);
+    const sec = clientXToSec(e.clientX);
+    if (videoRef.current && !videoRef.current.paused) {
+      videoRef.current.pause();
+      setIsPlayingSel(false);
+    }
+
+    if (forcedMode) {
+      timelineDragRef.current = forcedMode;
+      timelineAnchorRef.current = sec;
+      timelineInitRef.current = [startSec, endSec];
+      if (forcedMode === 'start') seekVideoTo(startSec);
+      if (forcedMode === 'end') seekVideoTo(endSec);
+    } else {
+      timelineDragRef.current = 'new';
+      timelineAnchorRef.current = sec;
+      setStartSec(sec);
+      setEndSec(Math.min(meta.dur, Number((sec + 0.1).toFixed(2))));
+      seekVideoTo(sec);
+    }
+  };
+
+  const onTimelineMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const mode = timelineDragRef.current;
+    if (!mode || !meta) return;
+    const sec = clientXToSec(e.clientX);
+    if (mode === 'start') {
+      const next = Math.max(0, Math.min(endSec - 0.1, sec));
+      setStartSec(Number(next.toFixed(2)));
+      seekVideoTo(next);
+    } else if (mode === 'end') {
+      const next = Math.min(meta.dur, Math.max(startSec + 0.1, sec));
+      setEndSec(Number(next.toFixed(2)));
+      seekVideoTo(next);
+    } else if (mode === 'new') {
+      const a = Math.min(timelineAnchorRef.current, sec);
+      const b = Math.max(timelineAnchorRef.current, sec);
+      setStartSec(Number(a.toFixed(2)));
+      setEndSec(Number(Math.min(meta.dur, Math.max(a + 0.1, b)).toFixed(2)));
+      seekVideoTo(sec);
+    } else if (mode === 'move') {
+      const delta = sec - timelineAnchorRef.current;
+      const [initS, initE] = timelineInitRef.current;
+      const span = initE - initS;
+      const nextS = Math.max(0, Math.min(meta.dur - span, initS + delta));
+      setStartSec(Number(nextS.toFixed(2)));
+      setEndSec(Number((nextS + span).toFixed(2)));
+      seekVideoTo(nextS);
+    }
+  };
+
+  const onTimelineUp = () => {
+    timelineDragRef.current = null;
+  };
+
+  // Interactive visual drag-and-drop crop box over the video
+  const startCropDrag = (e: React.PointerEvent, mode: 'move' | 'nw' | 'ne' | 'sw' | 'se') => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    cropDragRef.current = { mode, startX: e.clientX, startY: e.clientY, box: { ...cropBox } };
+  };
+
+  const moveCropDrag = (e: React.PointerEvent) => {
+    const d = cropDragRef.current;
+    const stage = cropStageRef.current;
+    if (!d || !stage) return;
+    const r = stage.getBoundingClientRect();
+    const dxPct = ((e.clientX - d.startX) / Math.max(1, r.width)) * 100;
+    const dyPct = ((e.clientY - d.startY) / Math.max(1, r.height)) * 100;
+    const b = { ...d.box };
+    const minSize = 10;
+
+    if (d.mode === 'move') {
+      b.x = Math.max(0, Math.min(100 - b.w, b.x + dxPct));
+      b.y = Math.max(0, Math.min(100 - b.h, b.y + dyPct));
+    } else {
+      if (d.mode.includes('w')) {
+        const nx = Math.max(0, Math.min(d.box.x + d.box.w - minSize, d.box.x + dxPct));
+        b.w = d.box.w + (d.box.x - nx);
+        b.x = nx;
+      }
+      if (d.mode.includes('e')) {
+        b.w = Math.max(minSize, Math.min(100 - d.box.x, d.box.w + dxPct));
+      }
+      if (d.mode.includes('n')) {
+        const ny = Math.max(0, Math.min(d.box.y + d.box.h - minSize, d.box.y + dyPct));
+        b.h = d.box.h + (d.box.y - ny);
+        b.y = ny;
+      }
+      if (d.mode.includes('s')) {
+        b.h = Math.max(minSize, Math.min(100 - d.box.y, d.box.h + dyPct));
+      }
+    }
+    setCropBox({
+      x: Math.round(b.x * 10) / 10,
+      y: Math.round(b.y * 10) / 10,
+      w: Math.round(b.w * 10) / 10,
+      h: Math.round(b.h * 10) / 10,
+    });
+  };
+
+  const endCropDrag = () => {
+    cropDragRef.current = null;
+  };
+
+  const applyVideoCropAspect = (rw: number, rh: number) => {
+    if (!meta) return;
+    let pxW = meta.w;
+    let pxH = Math.round((pxW * rh) / rw);
+    if (pxH > meta.h) {
+      pxH = meta.h;
+      pxW = Math.round((pxH * rw) / rh);
+    }
+    const wPct = Math.round((pxW / meta.w) * 1000) / 10;
+    const hPct = Math.round((pxH / meta.h) * 1000) / 10;
+    setCropBox({ x: Math.round(((100 - wPct) / 2) * 10) / 10, y: Math.round(((100 - hPct) / 2) * 10) / 10, w: wPct, h: hPct });
+  };
+
+  // GIF from images
   const makeGifFromImages = async () => {
     if (imageFiles.length === 0) return;
     setLoading(true);
@@ -96,6 +398,7 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
         return { delayMs, imageData: ctx.getImageData(0, 0, w, h) };
       });
       const blob = await encodeGifInWorker(w, h, frames, 0, 256);
+      setGifSize(blob.size);
       setGifResultUrl(URL.createObjectURL(blob));
     } catch (e) {
       setErrMsg(e instanceof Error ? e.message : 'Could not build GIF from images.');
@@ -110,7 +413,8 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
     const imgs = await Promise.all(urls.map(loadImageElement));
     const cols = Math.min(4, imgs.length);
     const rows = Math.ceil(imgs.length / cols);
-    const tw = 240, th = Math.round((imgs[0].naturalHeight / imgs[0].naturalWidth) * tw);
+    const tw = 240;
+    const th = Math.round((imgs[0].naturalHeight / imgs[0].naturalWidth) * tw);
     const cv = document.createElement('canvas');
     cv.width = cols * tw + (cols + 1) * 8;
     cv.height = rows * th + (rows + 1) * 8;
@@ -118,7 +422,8 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, cv.width, cv.height);
     imgs.forEach((im, idx) => {
-      const c = idx % cols, r = Math.floor(idx / cols);
+      const c = idx % cols;
+      const r = Math.floor(idx / cols);
       ctx.drawImage(im, 8 + c * (tw + 8), 8 + r * (th + 8), tw, th);
     });
     downloadBlob(await canvasToBlob(cv, 'image/png'), 'video-storyboard.png');
@@ -127,14 +432,16 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
   const extractGifOrFrames = async (makeGif: boolean) => {
     if (!file) return;
     setLoading(true);
+    setProgressPct(5);
+    setErrMsg('');
     try {
       if (preset === 'gif-frames' && 'ImageDecoder' in window) {
         const Decoder = (window as unknown as { ImageDecoder: any }).ImageDecoder;
         const dec = new Decoder({ data: await file.arrayBuffer(), type: file.type || 'image/gif' });
         await dec.tracks.ready;
-        const count = dec.tracks.selectedTrack.frameCount || 1;
+        const count = Math.min(dec.tracks.selectedTrack.frameCount || 1, 120);
         const out: { name: string; url: string; blob: Blob }[] = [];
-        for (let i = 0; i < Math.min(count, 120); i++) {
+        for (let i = 0; i < count; i++) {
           const { image } = await dec.decode({ frameIndex: i });
           const cv = document.createElement('canvas');
           cv.width = image.displayWidth;
@@ -142,7 +449,8 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
           cv.getContext('2d')!.drawImage(image, 0, 0);
           image.close();
           const blob = await canvasToBlob(cv, 'image/png');
-          out.push({ name: `frame-${i + 1}.png`, url: URL.createObjectURL(blob), blob });
+          out.push({ name: `frame-${String(i + 1).padStart(3, '0')}.png`, url: URL.createObjectURL(blob), blob });
+          setProgressPct(Math.round(((i + 1) / count) * 100));
         }
         setFramesOut(out);
         return;
@@ -150,9 +458,12 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
 
       const v = videoRef.current;
       if (!v) return;
+      v.pause();
+      setIsPlayingSel(false);
       const s = Math.max(0, startSec);
-      const e = Math.min(v.duration || 4, Math.max(s + 0.2, endSec));
+      const e = Math.min(v.duration || 4, Math.max(s + 0.2, endSec || v.duration));
       const step = 1 / Math.max(1, fps);
+      const totalSteps = Math.min(90, Math.max(1, Math.ceil((e - s) / step)));
       const w = Math.min(targetW, v.videoWidth || 480);
       const h = Math.max(1, Math.round(((v.videoHeight || 270) / (v.videoWidth || 480)) * w));
       const cv = document.createElement('canvas');
@@ -162,80 +473,135 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
       const captured: { delayMs: number; imageData: ImageData }[] = [];
       const pngs: { name: string; url: string; blob: Blob }[] = [];
 
-      for (let t = s, idx = 1; t <= e && idx <= 80; t += step, idx++) {
+      for (let idx = 0; idx < totalSteps; idx++) {
+        const t = Math.min(e, s + idx * step);
         v.currentTime = t;
         await new Promise<void>((res) => {
           const onSeek = () => { v.removeEventListener('seeked', onSeek); res(); };
           v.addEventListener('seeked', onSeek);
+          setTimeout(onSeek, 500);
         });
         ctx.drawImage(v, 0, 0, w, h);
         if (makeGif) {
           captured.push({ delayMs: Math.round(step * 1000), imageData: ctx.getImageData(0, 0, w, h) });
         } else {
           const blob = await canvasToBlob(cv, 'image/png');
-          pngs.push({ name: `frame-${idx}.png`, url: URL.createObjectURL(blob), blob });
+          pngs.push({ name: `frame-${String(idx + 1).padStart(3, '0')}.png`, url: URL.createObjectURL(blob), blob });
         }
+        setProgressPct(Math.round(((idx + 1) / totalSteps) * 90));
       }
 
       if (makeGif && captured.length > 0) {
         const blob = await encodeGifInWorker(w, h, captured, 0, 256);
         if (gifResultUrl) URL.revokeObjectURL(gifResultUrl);
+        setGifSize(blob.size);
         setGifResultUrl(URL.createObjectURL(blob));
+        setProgressPct(100);
       } else {
         setFramesOut(pngs);
+        setProgressPct(100);
       }
+    } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : 'Frame/GIF extraction failed.');
     } finally {
       setLoading(false);
     }
   };
 
+  // Audio-preserving video export with live progress bar and preview playback
   const reencodeVideo = async () => {
     const v = videoRef.current;
-    if (!v || !file) return;
+    if (!v || !file || !meta) return;
     setLoading(true);
+    setProgressPct(0);
+    setErrMsg('');
+    v.pause();
+    setIsPlayingSel(false);
+
     try {
       const sx = preset === 'video-crop' ? (cropBox.x / 100) * v.videoWidth : 0;
       const sy = preset === 'video-crop' ? (cropBox.y / 100) * v.videoHeight : 0;
       const sw = preset === 'video-crop' ? Math.max(16, (cropBox.w / 100) * v.videoWidth) : v.videoWidth;
       const sh = preset === 'video-crop' ? Math.max(16, (cropBox.h / 100) * v.videoHeight) : v.videoHeight;
       const w = preset === 'video-resize' || preset === 'video-compress' ? Math.min(targetW, sw) : sw;
-      const h = Math.round((sh / sw) * w);
-      const rotated = preset === 'video-rotate' && rotDeg % 180 !== 0;
+      const h = Math.max(16, Math.round((sh / sw) * w));
+      const rotated = rotDeg % 180 !== 0;
+
       const cv = document.createElement('canvas');
       cv.width = rotated ? h : w;
       cv.height = rotated ? w : h;
       const ctx = cv.getContext('2d')!;
-      const stream = cv.captureStream(30);
-      const rec = new MediaRecorder(stream, {
-        mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm',
-        videoBitsPerSecond: preset === 'video-compress' ? 900_000 : 2_500_000,
+      const canvasStream = cv.captureStream(30);
+
+      // Preserve original video audio track via Web Audio MediaStreamAudioDestinationNode unless muted
+      const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+      const shouldKeepAudio = !muteAudio && preset !== 'mute-video';
+      if (shouldKeepAudio) {
+        try {
+          let graph = videoAudioGraph.get(v);
+          if (!graph) {
+            const actx = new AudioContext();
+            const src = actx.createMediaElementSource(v);
+            const dest = actx.createMediaStreamDestination();
+            src.connect(dest);
+            src.connect(actx.destination);
+            graph = { ctx: actx, src, dest };
+            videoAudioGraph.set(v, graph);
+          }
+          if (graph.ctx.state === 'suspended') await graph.ctx.resume();
+          graph.dest.stream.getAudioTracks().forEach((t) => tracks.push(t));
+        } catch {
+          // Fallback silently to video-only if browser blocks audio capture
+        }
+      }
+
+      const combinedStream = new MediaStream(tracks);
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
+        : MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+        ? 'video/webm;codecs=vp8,opus'
+        : 'video/webm';
+
+      const rec = new MediaRecorder(combinedStream, {
+        mimeType,
+        videoBitsPerSecond: bitrateKbps * 1000,
       });
+
       const chunks: Blob[] = [];
       rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
-
       const done = new Promise<Blob>((res) => {
         rec.onstop = () => res(new Blob(chunks, { type: 'video/webm' }));
       });
 
+      const stopAt = Math.min(meta.dur, Math.max(startSec + 0.15, endSec || meta.dur));
+      const totalSpan = Math.max(0.15, stopAt - startSec);
+
       v.currentTime = startSec;
-      v.muted = preset === 'mute-video' || true;
+      await new Promise<void>((res) => {
+        const onSeek = () => { v.removeEventListener('seeked', onSeek); res(); };
+        v.addEventListener('seeked', onSeek);
+        setTimeout(onSeek, 300);
+      });
+
+      v.muted = !shouldKeepAudio;
       v.playbackRate = preset === 'video-speed' ? speed : 1;
       await v.play();
-      rec.start();
+      rec.start(100);
 
-      const stopAt = Math.min(v.duration, Math.max(startSec + 0.5, endSec || v.duration));
       const drawLoop = () => {
+        const elapsed = Math.max(0, v.currentTime - startSec);
+        setProgressPct(Math.min(99, Math.round((elapsed / totalSpan) * 100)));
         if (v.paused || v.ended || v.currentTime >= stopAt) {
           v.pause();
-          rec.stop();
+          if (rec.state !== 'inactive') rec.stop();
           return;
         }
         ctx.save();
         ctx.clearRect(0, 0, cv.width, cv.height);
-        if (preset === 'video-rotate') {
+        if (rotDeg !== 0) {
           ctx.translate(cv.width / 2, cv.height / 2);
           ctx.rotate((rotDeg * Math.PI) / 180);
-          ctx.drawImage(v, -w / 2, -h / 2, w, h);
+          ctx.drawImage(v, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
         } else {
           ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, h);
         }
@@ -245,48 +611,110 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
       requestAnimationFrame(drawLoop);
 
       const blob = await done;
+      setProgressPct(100);
+      if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
+      setExportedVideoUrl(URL.createObjectURL(blob));
+      setExportedVideoSize(blob.size);
       downloadBlob(blob, `${file.name.replace(/\.[^.]+$/, '')}-${preset}.webm`);
+    } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : 'Video export failed in this browser.');
     } finally {
       setLoading(false);
     }
   };
 
+  // Live audio VU meter for Screen / Webcam / Voice recorders
+  const startAudioMeter = (stream: MediaStream) => {
+    const cv = meterCanvasRef.current;
+    if (!cv || stream.getAudioTracks().length === 0) return;
+    try {
+      const ctx = new AudioContext();
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+      src.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const draw = () => {
+        if (!meterCanvasRef.current || !streamRef.current) {
+          void ctx.close().catch(() => {});
+          return;
+        }
+        analyser.getByteFrequencyData(data);
+        const c = meterCanvasRef.current.getContext('2d')!;
+        const w = (meterCanvasRef.current.width = 480);
+        const h = (meterCanvasRef.current.height = 68);
+        c.fillStyle = '#0f172a';
+        c.fillRect(0, 0, w, h);
+        const bars = 36;
+        const bw = w / bars;
+        for (let i = 0; i < bars; i++) {
+          const val = data[i] / 255;
+          const bh = Math.max(4, val * (h - 12));
+          c.fillStyle = val > 0.75 ? '#f43f5e' : val > 0.45 ? '#818cf8' : '#34d399';
+          c.fillRect(i * bw + 2, (h - bh) / 2, bw - 4, bh);
+        }
+        meterRafRef.current = requestAnimationFrame(draw);
+      };
+      meterRafRef.current = requestAnimationFrame(draw);
+    } catch { /* ignore */ }
+  };
+
   const startRecording = async () => {
     setErrMsg('');
     try {
-    const md = navigator.mediaDevices;
-    const stream =
-      preset === 'screen-recorder'
-        ? await md.getDisplayMedia({ video: true, audio: true })
-        : preset === 'voice-recorder'
-        ? await md.getUserMedia({ audio: true })
-        : await md.getUserMedia({ video: true, audio: preset === 'webcam-recorder' });
+      const md = navigator.mediaDevices;
+      const stream =
+        preset === 'screen-recorder'
+          ? await md.getDisplayMedia({ video: true, audio: true })
+          : preset === 'voice-recorder'
+          ? await md.getUserMedia({ audio: true })
+          : await md.getUserMedia({ video: true, audio: preset === 'webcam-recorder' });
 
-    streamRef.current = stream;
-    if (liveVideoRef.current && preset !== 'voice-recorder') {
-      liveVideoRef.current.srcObject = stream;
-      await liveVideoRef.current.play();
-    }
+      streamRef.current = stream;
+      if (liveVideoRef.current && preset !== 'voice-recorder') {
+        liveVideoRef.current.srcObject = stream;
+        await liveVideoRef.current.play();
+      }
+      startAudioMeter(stream);
+      if (preset === 'webcam-photo') return;
 
-    if (preset === 'webcam-photo') return;
-
-    const mime = preset === 'voice-recorder' ? 'audio/webm' : 'video/webm';
-    const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported(mime) ? mime : undefined });
-    const chunks: Blob[] = [];
-    rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
-    rec.onstop = () => {
-      const blob = new Blob(chunks, { type: mime });
-      if (recordedUrl) URL.revokeObjectURL(recordedUrl);
-      setRecordedUrl(URL.createObjectURL(blob));
-      stream.getTracks().forEach((t) => t.stop());
-      setRecording(false);
-    };
-    rec.start();
-    recorderRef.current = rec;
-    setRecording(true);
+      const mime = preset === 'voice-recorder' ? 'audio/webm' : 'video/webm';
+      const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported(mime) ? mime : undefined });
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: mime });
+        if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+        setRecordedUrl(URL.createObjectURL(blob));
+        setRecordedSize(blob.size);
+        stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        if (recTimerRef.current !== null) clearInterval(recTimerRef.current);
+        if (meterRafRef.current !== null) cancelAnimationFrame(meterRafRef.current);
+        setRecording(false);
+        setPausedRec(false);
+      };
+      rec.start(200);
+      recorderRef.current = rec;
+      setRecElapsed(0);
+      setRecording(true);
+      setPausedRec(false);
+      const t0 = Date.now();
+      recTimerRef.current = window.setInterval(() => {
+        if (recorderRef.current?.state === 'recording') {
+          setRecElapsed((Date.now() - t0) / 1000);
+        }
+      }, 100);
     } catch (e) {
       setErrMsg(e instanceof Error ? e.message : 'Camera/microphone/screen capture permission denied or unavailable.');
     }
+  };
+
+  const togglePauseRec = () => {
+    const rec = recorderRef.current;
+    if (!rec) return;
+    if (rec.state === 'recording') { rec.pause(); setPausedRec(true); }
+    else if (rec.state === 'paused') { rec.resume(); setPausedRec(false); }
   };
 
   const takeWebcamSnapshot = async () => {
@@ -297,158 +725,640 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
     cv.height = v.videoHeight;
     cv.getContext('2d')!.drawImage(v, 0, 0);
     const blob = await canvasToBlob(cv, 'image/png');
+    const url = URL.createObjectURL(blob);
+    setSnapshots((prev) => [{ url, blob }, ...prev]);
     downloadBlob(blob, `webcam-photo-${Date.now()}.png`);
   };
 
+  const selDur = meta ? Math.max(0.1, (endSec || meta.dur) - startSec) : 0;
+  const aspectDiv = meta ? gcd(meta.w, meta.h) : 1;
+
   return (
-    <ToolShell title={cfg.title} subtitle={cfg.subtitle} icon={Video} gradient="from-pink-500 to-indigo-600 shadow-pink-200">
-      {errMsg && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">{errMsg}</div>}
+    <ToolShell
+      title={cfg.title}
+      subtitle={cfg.subtitle}
+      icon={Video}
+      gradient="from-pink-500 to-indigo-600 shadow-pink-200"
+      maxWidth="max-w-5xl"
+      actions={
+        file && !isRecorder && preset !== 'gif-frames' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { setFile(null); setMeta(null); setFilmstrip([]); setExportedVideoUrl(''); setGifResultUrl(''); }}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              <X size={13} /> Close
+            </button>
+            {preset === 'video-to-gif' || preset === 'gif-maker-media' ? (
+              <button
+                type="button"
+                onClick={() => void extractGifOrFrames(true)}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md disabled:opacity-50 cursor-pointer"
+              >
+                {loading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                Generate GIF
+              </button>
+            ) : preset === 'video-frames' || preset === 'video-thumbnails' ? (
+              <button
+                type="button"
+                onClick={() => void extractGifOrFrames(false)}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md disabled:opacity-50 cursor-pointer"
+              >
+                {loading ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+                Extract Frames
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void reencodeVideo()}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md disabled:opacity-50 cursor-pointer"
+              >
+                {loading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                Save WebM
+              </button>
+            )}
+          </div>
+        )
+      }
+    >
+      {errMsg && <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">{errMsg}</div>}
+
       {isRecorder ? (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
           {preset !== 'voice-recorder' && (
-            <video ref={liveVideoRef} muted playsInline className="w-full max-h-[50vh] rounded-xl bg-slate-900" />
+            <div className="relative rounded-xl overflow-hidden bg-slate-950">
+              <video ref={liveVideoRef} muted playsInline className="w-full max-h-[50vh] object-contain" />
+              {recording && (
+                <div className="absolute top-3 left-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-mono font-bold shadow-lg">
+                  <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                  {pausedRec ? 'PAUSED' : 'REC'} {fmtTime(recElapsed)}
+                </div>
+              )}
+            </div>
           )}
-          <div className="flex flex-wrap gap-2">
+
+          {(preset === 'voice-recorder' || recording) && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>Live Audio Input Level</span>
+                <span className="font-mono text-rose-600">{fmtTime(recElapsed)}</span>
+              </div>
+              <canvas ref={meterCanvasRef} className="w-full h-[68px] rounded-xl bg-slate-900 block" />
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
             {!recording && !streamRef.current && (
-              <button onClick={startRecording} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-md">
+              <button type="button" onClick={() => void startRecording()} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md cursor-pointer">
                 <Circle size={12} className="fill-white" /> {preset === 'webcam-photo' ? 'Start Camera' : 'Start Recording'}
               </button>
             )}
             {recording && (
-              <button onClick={() => recorderRef.current?.stop()} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">
-                <Square size={12} className="fill-white" /> Stop Recording
-              </button>
+              <>
+                <button type="button" onClick={togglePauseRec} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-bold hover:bg-slate-50 cursor-pointer">
+                  {pausedRec ? <Play size={13} /> : <Pause size={13} />} {pausedRec ? 'Resume' : 'Pause'}
+                </button>
+                <button type="button" onClick={() => recorderRef.current?.stop()} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+                  <Square size={12} className="fill-white" /> Stop &amp; Save
+                </button>
+              </>
             )}
             {preset === 'webcam-photo' && streamRef.current && (
-              <button onClick={takeWebcamSnapshot} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">
-                <Camera size={14} /> Take Photo
-              </button>
+              <>
+                <button type="button" onClick={() => void takeWebcamSnapshot()} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md cursor-pointer">
+                  <Camera size={14} /> Capture Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    streamRef.current?.getTracks().forEach((t) => t.stop());
+                    streamRef.current = null;
+                    if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
+                    setRecElapsed(0);
+                  }}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
+                >
+                  Stop Camera
+                </button>
+              </>
             )}
           </div>
+
+          {snapshots.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              {snapshots.map((s, idx) => (
+                <div key={idx} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <img src={s.url} alt={`Photo ${idx + 1}`} className="w-full h-28 object-cover" />
+                  <button type="button" onClick={() => downloadBlob(s.blob, `webcam-${idx + 1}.png`)} className="w-full py-1.5 text-[11px] font-bold text-indigo-600 hover:bg-indigo-50 cursor-pointer">
+                    Download PNG
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {recordedUrl && (
-            <div className="space-y-2 pt-2 border-t border-slate-100">
-              {preset === 'voice-recorder' ? <audio controls src={recordedUrl} className="w-full" /> : <video controls src={recordedUrl} className="w-full max-h-72 rounded-xl" />}
-              <a href={recordedUrl} download={`${preset}.webm`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold no-underline">
-                <Download size={14} /> Download Recording
-              </a>
+            <div className="space-y-3 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>Recorded Preview ({formatBytes(recordedSize)})</span>
+                <a href={recordedUrl} download={`${preset}-${Date.now()}.webm`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline">
+                  <Download size={13} /> Download Recording
+                </a>
+              </div>
+              {preset === 'voice-recorder' ? (
+                <audio src={recordedUrl} controls className="w-full" />
+              ) : (
+                <video src={recordedUrl} controls className="w-full max-h-[42vh] rounded-xl bg-black" />
+              )}
             </div>
           )}
         </div>
       ) : (
         <>
-          <FileDropArea
-            accept={preset === 'gif-frames' ? 'image/gif' : preset === 'gif-maker-media' ? 'image/*,video/*' : 'video/*'}
-            multiple={preset === 'gif-maker-media'}
-            onFiles={onFile}
-            title={preset === 'gif-frames' ? 'Drop an animated GIF file' : preset === 'gif-maker-media' ? 'Drop multiple images or a video clip' : 'Drop a video file (MP4, WebM, MOV)'}
-            badges={preset === 'gif-frames' ? ['GIF'] : preset === 'gif-maker-media' ? ['PNG', 'JPG', 'MP4', 'WEBM'] : ['MP4', 'WEBM', 'MOV']}
-          />
+          {!file && imageFiles.length === 0 && (
+            <FileDropArea
+              accept={preset === 'gif-frames' ? 'image/gif' : preset === 'gif-maker-media' ? 'image/*,video/*' : 'video/*'}
+              multiple={preset === 'gif-maker-media'}
+              onFiles={onFile}
+              title={preset === 'gif-frames' ? 'Drop an animated GIF file' : preset === 'gif-maker-media' ? 'Drop multiple images or a video clip' : 'Drop a video file here to open the timeline studio'}
+              hint="MP4, WebM, MOV, OGG — interactive filmstrip trimming & audio-preserving export locally"
+              badges={preset === 'gif-frames' ? ['GIF'] : ['MP4', 'WEBM', 'MOV']}
+            />
+          )}
 
-          {preset === 'gif-maker-media' && imageFiles.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-semibold text-slate-600">
-                <label>FPS ({fps})<input type="range" min={1} max={24} value={fps} onChange={(e) => setFps(Number(e.target.value))} className="mt-1 w-full accent-indigo-600" /></label>
-                <label>Width (px)<input type="number" min={120} max={1280} value={targetW} onChange={(e) => setTargetW(Number(e.target.value) || 480)} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg" /></label>
+          {imageFiles.length > 0 && preset === 'gif-maker-media' && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-700">{imageFiles.length} image(s) queued for animated GIF</p>
+                <button type="button" onClick={() => setImageFiles([])} className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">Clear</button>
               </div>
-              <button onClick={makeGifFromImages} disabled={loading} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shadow-md">
-                {loading && <Loader2 size={14} className="animate-spin" />} Build GIF from {imageFiles.length} Image(s)
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-xs font-bold text-slate-700">Frame Rate ({fps} FPS)
+                  <input type="range" min={1} max={24} value={fps} onChange={(e) => setFps(Number(e.target.value))} className="mt-1.5 w-full accent-indigo-600" />
+                </label>
+                <label className="text-xs font-bold text-slate-700">Max Width ({targetW}px)
+                  <input type="range" min={200} max={960} step={40} value={targetW} onChange={(e) => setTargetW(Number(e.target.value))} className="mt-1.5 w-full accent-indigo-600" />
+                </label>
+              </div>
+              <button type="button" onClick={() => void makeGifFromImages()} disabled={loading} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-md cursor-pointer">
+                {loading && <Loader2 size={14} className="animate-spin" />} Build Animated GIF
               </button>
             </div>
           )}
 
-          {file && videoUrl && preset !== 'gif-frames' && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
-              <video
-                ref={videoRef}
-                src={videoUrl}
-                controls
-                onLoadedMetadata={(e) => {
-                  const v = e.currentTarget;
-                  setMeta({ w: v.videoWidth, h: v.videoHeight, dur: v.duration });
-                  setEndSec(Math.min(5, Number(v.duration.toFixed(1))));
-                }}
-                className="w-full max-h-[45vh] rounded-xl bg-slate-900"
-              />
-              {meta && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="p-2.5 rounded-xl bg-slate-50"><span className="text-slate-400">Resolution</span><p className="font-bold text-slate-900">{meta.w} × {meta.h}</p></div>
-                  <div className="p-2.5 rounded-xl bg-slate-50"><span className="text-slate-400">Duration</span><p className="font-bold text-slate-900">{meta.dur.toFixed(2)}s</p></div>
-                  <div className="p-2.5 rounded-xl bg-slate-50"><span className="text-slate-400">Size</span><p className="font-bold text-slate-900">{formatBytes(file.size)}</p></div>
-                  <div className="p-2.5 rounded-xl bg-slate-50"><span className="text-slate-400">Type</span><p className="font-bold text-slate-900">{file.type || 'video'}</p></div>
-                </div>
-              )}
+          {file && preset !== 'gif-frames' && (
+            <div className="space-y-4">
+              {/* Video Preview Stage + Interactive Drag Crop Overlay */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void togglePlaySelection()}
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-sm cursor-pointer ${
+                        isPlayingSel ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-900 hover:bg-slate-800'
+                      }`}
+                    >
+                      {isPlayingSel ? <Pause size={13} className="fill-white" /> : <Play size={13} className="fill-white" />}
+                      {isPlayingSel ? 'Pause' : 'Play selection'}
+                    </button>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <label className="text-xs font-semibold text-slate-600">Start (s)<input type="number" step="0.5" min={0} value={startSec} onChange={(e) => setStartSec(Number(e.target.value) || 0)} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
-                <label className="text-xs font-semibold text-slate-600">End (s)<input type="number" step="0.5" min={0.5} value={endSec} onChange={(e) => setEndSec(Number(e.target.value) || 4)} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
-                <label className="text-xs font-semibold text-slate-600">Width (px)<input type="number" min={120} max={1920} value={targetW} onChange={(e) => setTargetW(Number(e.target.value) || 480)} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
-                {['video-to-gif', 'gif-maker-media', 'video-frames', 'video-thumbnails'].includes(preset) ? (
-                  <label className="text-xs font-semibold text-slate-600">FPS<input type="number" min={1} max={24} value={fps} onChange={(e) => setFps(Number(e.target.value) || 8)} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
-                ) : preset === 'video-rotate' ? (
-                  <label className="text-xs font-semibold text-slate-600">Angle<select value={rotDeg} onChange={(e) => setRotDeg(Number(e.target.value))} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white"><option value={90}>90°</option><option value={180}>180°</option><option value={270}>270°</option></select></label>
-                ) : (
-                  <label className="text-xs font-semibold text-slate-600">Speed ({speed}×)<input type="range" min={0.5} max={2.5} step={0.25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="mt-2.5 w-full accent-indigo-600" /></label>
+                    <button
+                      type="button"
+                      onClick={() => setLoopSel((v) => !v)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                        loopSel ? 'bg-violet-50 border-violet-300 text-violet-700' : 'border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      <Repeat size={13} /> Loop
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMuteAudio((m) => !m)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                        muteAudio ? 'bg-rose-50 border-rose-200 text-rose-700' : 'border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {muteAudio ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                      {muteAudio ? 'Muted' : 'Audio On'}
+                    </button>
+
+                    <span className="text-xs font-bold text-slate-700 truncate max-w-[220px] ml-1">{file.name}</span>
+                  </div>
+
+                  {meta && (
+                    <div className="flex items-center gap-2 text-xs font-mono font-bold">
+                      <span className="px-2 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-200/80">{fmtTime(currentSec)}</span>
+                      <span className="text-slate-400">/</span>
+                      <span className="text-slate-700">{fmtTime(meta.dur)}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Video Frame + Optional Visual Crop Box */}
+                <div className="flex justify-center bg-slate-950 rounded-xl overflow-hidden p-2">
+                  <div ref={cropStageRef} className="relative inline-block max-w-full">
+                    <video
+                      ref={videoRef}
+                      src={videoUrl}
+                      playsInline
+                      onTimeUpdate={handleTimeUpdate}
+                      onPause={() => setIsPlayingSel(false)}
+                      onPlay={() => setIsPlayingSel(true)}
+                      onLoadedMetadata={(e) => {
+                        const v = e.currentTarget;
+                        const d = v.duration || 10;
+                        setMeta({ w: v.videoWidth, h: v.videoHeight, dur: d });
+                        setStartSec(0);
+                        setEndSec(preset === 'video-to-gif' ? Number(Math.min(6, d).toFixed(2)) : Number(d.toFixed(2)));
+                        setCurrentSec(0);
+                        void generateFilmstrip(videoUrl, d);
+                      }}
+                      style={{
+                        transform: rotDeg ? `rotate(${rotDeg}deg)` : undefined,
+                      }}
+                      className="max-h-[46vh] max-w-full block rounded-lg transition-transform"
+                    />
+
+                    {/* Interactive Visual Drag-and-Drop Crop Box */}
+                    {preset === 'video-crop' && meta && (
+                      <div
+                        className="absolute inset-0 select-none touch-none"
+                        onPointerMove={moveCropDrag}
+                        onPointerUp={endCropDrag}
+                        onPointerCancel={endCropDrag}
+                      >
+                        <div
+                          onPointerDown={(e) => startCropDrag(e, 'move')}
+                          style={{
+                            left: `${cropBox.x}%`,
+                            top: `${cropBox.y}%`,
+                            width: `${cropBox.w}%`,
+                            height: `${cropBox.h}%`,
+                            boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.58)',
+                          }}
+                          className="absolute border-2 border-white cursor-move"
+                        >
+                          {/* Rule of thirds lines */}
+                          <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
+                            {Array.from({ length: 9 }).map((_, idx) => (
+                              <div key={idx} className="border border-white/25" />
+                            ))}
+                          </div>
+                          {/* Live pixel size pill */}
+                          <div className="absolute -top-6 left-0 px-2 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-mono font-bold whitespace-nowrap pointer-events-none">
+                            {Math.round((cropBox.w / 100) * meta.w)} × {Math.round((cropBox.h / 100) * meta.h)} px
+                          </div>
+                          {/* 4 draggable corner handles */}
+                          {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
+                            <div
+                              key={corner}
+                              onPointerDown={(e) => startCropDrag(e, corner)}
+                              className={`absolute w-3.5 h-3.5 bg-white border-2 border-violet-600 rounded-sm ${
+                                corner === 'nw' ? '-top-1.5 -left-1.5 cursor-nwse-resize' :
+                                corner === 'ne' ? '-top-1.5 -right-1.5 cursor-nesw-resize' :
+                                corner === 'sw' ? '-bottom-1.5 -left-1.5 cursor-nesw-resize' :
+                                '-bottom-1.5 -right-1.5 cursor-nwse-resize'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Interactive Filmstrip Timeline Trimmer */}
+                {meta && (
+                  <div className="space-y-2">
+                    <div
+                      ref={timelineRef}
+                      onPointerDown={(e) => onTimelineDown(e)}
+                      onPointerMove={onTimelineMove}
+                      onPointerUp={onTimelineUp}
+                      onPointerCancel={onTimelineUp}
+                      className="relative h-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 select-none touch-none cursor-crosshair"
+                    >
+                      {/* Thumbnail filmstrip */}
+                      <div className="absolute inset-0 flex">
+                        {filmstrip.length > 0 ? (
+                          filmstrip.map((src, i) => (
+                            <img key={i} src={src} alt="" draggable={false} className="h-full flex-1 object-cover pointer-events-none opacity-90" />
+                          ))
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[11px] text-slate-400">
+                            Generating video filmstrip...
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Dimmed regions outside [startSec, endSec] */}
+                      <div
+                        style={{ width: `${(startSec / meta.dur) * 100}%` }}
+                        className="absolute left-0 top-0 bottom-0 bg-slate-950/65 pointer-events-none"
+                      />
+                      <div
+                        style={{ left: `${((endSec || meta.dur) / meta.dur) * 100}%`, right: 0 }}
+                        className="absolute top-0 bottom-0 bg-slate-950/65 pointer-events-none"
+                      />
+
+                      {/* Active selection window with draggable borders & slide bar */}
+                      <div
+                        style={{
+                          left: `${(startSec / meta.dur) * 100}%`,
+                          width: `${Math.max(0.5, (((endSec || meta.dur) - startSec) / meta.dur) * 100)}%`,
+                        }}
+                        onPointerDown={(e) => { if (e.shiftKey) onTimelineDown(e, 'move'); }}
+                        className="absolute top-0 bottom-0 border-y-2 border-violet-500 bg-violet-500/15"
+                      >
+                        {/* Left (Start) handle */}
+                        <div
+                          onPointerDown={(e) => onTimelineDown(e, 'start')}
+                          className="absolute -left-1.5 top-0 bottom-0 w-3.5 bg-violet-600 hover:bg-violet-500 rounded-l-md cursor-ew-resize flex items-center justify-center shadow"
+                          title="Drag to adjust start time"
+                        >
+                          <div className="w-0.5 h-5 bg-white/90 rounded-full" />
+                        </div>
+                        {/* Right (End) handle */}
+                        <div
+                          onPointerDown={(e) => onTimelineDown(e, 'end')}
+                          className="absolute -right-1.5 top-0 bottom-0 w-3.5 bg-violet-600 hover:bg-violet-500 rounded-r-md cursor-ew-resize flex items-center justify-center shadow"
+                          title="Drag to adjust end time"
+                        >
+                          <div className="w-0.5 h-5 bg-white/90 rounded-full" />
+                        </div>
+                      </div>
+
+                      {/* Live playhead */}
+                      <div
+                        style={{ left: `${(currentSec / meta.dur) * 100}%` }}
+                        className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_6px_rgba(0,0,0,0.9)] pointer-events-none"
+                      />
+                    </div>
+
+                    {/* Quick Timeline Action Row (Set In/Out, Frame Nudge, Selection Readout) */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const s = Math.min(endSec - 0.1, Number(currentSec.toFixed(2)));
+                            setStartSec(Math.max(0, s));
+                          }}
+                          className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-violet-50 text-slate-700 font-bold cursor-pointer"
+                        >
+                          <Scissors size={11} className="inline mr-1" /> Set In
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const en = Math.max(startSec + 0.1, Number(currentSec.toFixed(2)));
+                            setEndSec(Math.min(meta.dur, en));
+                          }}
+                          className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-violet-50 text-slate-700 font-bold cursor-pointer"
+                        >
+                          Set Out
+                        </button>
+                        <button type="button" onClick={() => seekVideoTo(currentSec - 0.1)} className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-mono font-bold cursor-pointer"><ChevronLeft size={11} className="inline" />0.1s</button>
+                        <button type="button" onClick={() => seekVideoTo(currentSec + 0.1)} className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-mono font-bold cursor-pointer">0.1s<ChevronRight size={11} className="inline" /></button>
+                        <button
+                          type="button"
+                          onClick={() => { setStartSec(0); setEndSec(Number(meta.dur.toFixed(2))); seekVideoTo(0); }}
+                          className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold cursor-pointer"
+                        >
+                          <RotateCcw size={11} className="inline mr-1" /> Full clip
+                        </button>
+                      </div>
+                      <span className="font-bold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full">
+                        Trim Selection: {selDur.toFixed(2)}s ({fmtTime(startSec)} → {fmtTime(endSec)})
+                      </span>
+                    </div>
+                  </div>
                 )}
               </div>
 
-              {preset === 'video-crop' && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-semibold text-slate-600">
-                  <label>Crop X ({cropBox.x}%)<input type="range" min={0} max={80} value={cropBox.x} onChange={(e) => setCropBox((b) => ({ ...b, x: Number(e.target.value) }))} className="w-full accent-indigo-600" /></label>
-                  <label>Crop Y ({cropBox.y}%)<input type="range" min={0} max={80} value={cropBox.y} onChange={(e) => setCropBox((b) => ({ ...b, y: Number(e.target.value) }))} className="w-full accent-indigo-600" /></label>
-                  <label>Width ({cropBox.w}%)<input type="range" min={20} max={100} value={cropBox.w} onChange={(e) => setCropBox((b) => ({ ...b, w: Number(e.target.value) }))} className="w-full accent-indigo-600" /></label>
-                  <label>Height ({cropBox.h}%)<input type="range" min={20} max={100} value={cropBox.h} onChange={(e) => setCropBox((b) => ({ ...b, h: Number(e.target.value) }))} className="w-full accent-indigo-600" /></label>
+              {/* Precision Controls Card */}
+              {meta && (
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+                    <label className="text-xs font-bold text-slate-700">
+                      Start (s)
+                      <input
+                        type="number"
+                        step="0.05"
+                        min={0}
+                        max={Math.max(0, endSec - 0.1)}
+                        value={startSec}
+                        onChange={(e) => {
+                          const v = Math.max(0, Math.min(endSec - 0.1, Number(e.target.value) || 0));
+                          setStartSec(Number(v.toFixed(2)));
+                          seekVideoTo(v);
+                        }}
+                        className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold"
+                      />
+                    </label>
+                    <label className="text-xs font-bold text-slate-700">
+                      End (s)
+                      <input
+                        type="number"
+                        step="0.05"
+                        min={startSec + 0.1}
+                        max={Number(meta.dur.toFixed(2))}
+                        value={endSec}
+                        onChange={(e) => {
+                          const v = Math.min(meta.dur, Math.max(startSec + 0.1, Number(e.target.value) || meta.dur));
+                          setEndSec(Number(v.toFixed(2)));
+                          seekVideoTo(v);
+                        }}
+                        className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold"
+                      />
+                    </label>
+
+                    {(preset === 'video-to-gif' || preset === 'video-frames' || preset === 'video-thumbnails') ? (
+                      <>
+                        <label className="text-xs font-bold text-slate-700">
+                          FPS ({fps})
+                          <input type="range" min={1} max={20} value={fps} onChange={(e) => setFps(Number(e.target.value))} className="mt-2.5 w-full accent-violet-600" />
+                        </label>
+                        <label className="text-xs font-bold text-slate-700">
+                          Output Width ({targetW}px)
+                          <input type="range" min={240} max={1280} step={40} value={targetW} onChange={(e) => setTargetW(Number(e.target.value))} className="mt-2.5 w-full accent-violet-600" />
+                        </label>
+                      </>
+                    ) : (
+                      <>
+                        <label className="text-xs font-bold text-slate-700">
+                          Bitrate ({(bitrateKbps / 1000).toFixed(1)} Mbps)
+                          <input type="range" min={400} max={6000} step={100} value={bitrateKbps} onChange={(e) => setBitrateKbps(Number(e.target.value))} className="mt-2.5 w-full accent-violet-600" />
+                        </label>
+                        <label className="text-xs font-bold text-slate-700">
+                          Playback Speed ({speed.toFixed(2)}×)
+                          <input type="range" min={0.25} max={3} step={0.25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="mt-2.5 w-full accent-violet-600" />
+                        </label>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Preset-specific secondary row */}
+                  {preset === 'video-crop' && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                      <span className="text-xs font-bold text-slate-600 inline-flex items-center gap-1"><Crop size={13} /> Aspect Presets:</span>
+                      {[
+                        { label: 'Full Frame', fn: () => setCropBox({ x: 0, y: 0, w: 100, h: 100 }) },
+                        { label: '16:9', fn: () => applyVideoCropAspect(16, 9) },
+                        { label: '9:16 Vertical', fn: () => applyVideoCropAspect(9, 16) },
+                        { label: '1:1 Square', fn: () => applyVideoCropAspect(1, 1) },
+                        { label: '4:5 Portrait', fn: () => applyVideoCropAspect(4, 5) },
+                      ].map((p) => (
+                        <button key={p.label} type="button" onClick={p.fn} className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-violet-50 text-xs font-bold text-slate-700 cursor-pointer">
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {(preset === 'video-resize' || preset === 'video-compress') && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                      <span className="text-xs font-bold text-slate-600">Resolution Preset:</span>
+                      {[
+                        { label: '1080p', w: 1920 },
+                        { label: '720p', w: 1280 },
+                        { label: '480p', w: 854 },
+                        { label: '360p', w: 640 },
+                      ].map((r) => (
+                        <button key={r.label} type="button" onClick={() => setTargetW(r.w)} className={`px-3 py-1 rounded-lg border text-xs font-bold cursor-pointer ${targetW === r.w ? 'bg-violet-50 border-violet-300 text-violet-700' : 'border-slate-200 text-slate-600'}`}>
+                          {r.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {preset === 'video-rotate' && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                      <span className="text-xs font-bold text-slate-600">Rotation Angle:</span>
+                      {[0, 90, 180, 270].map((d) => (
+                        <button key={d} type="button" onClick={() => setRotDeg(d)} className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${rotDeg === d ? 'bg-violet-50 border-violet-300 text-violet-700' : 'border-slate-200 text-slate-600'}`}>
+                          {d}°
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {loading && (
+                    <div className="space-y-1.5 pt-2">
+                      <div className="flex justify-between text-xs font-bold text-violet-700">
+                        <span>Encoding in browser...</span>
+                        <span>{progressPct}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-violet-600 to-indigo-600 transition-all duration-150" style={{ width: `${progressPct}%` }} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {preset !== 'video-inspector' && (
-                <button
-                  onClick={() => ['video-to-gif', 'gif-maker-media'].includes(preset) ? extractGifOrFrames(true) : ['video-frames', 'video-thumbnails'].includes(preset) ? extractGifOrFrames(false) : reencodeVideo()}
-                  disabled={loading}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shadow-md"
-                >
-                  {loading && <Loader2 size={14} className="animate-spin" />}
-                  {['video-to-gif', 'gif-maker-media'].includes(preset) ? 'Create Animated GIF' : ['video-frames', 'video-thumbnails'].includes(preset) ? 'Extract Frames' : 'Process & Export WebM'}
-                </button>
+              {/* Video Metadata Bar */}
+              {meta && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-2xs">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Resolution</span>
+                    <p className="font-extrabold text-slate-900 mt-0.5">{meta.w} × {meta.h} px</p>
+                  </div>
+                  <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-2xs">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Aspect Ratio</span>
+                    <p className="font-extrabold text-slate-900 mt-0.5">{Math.round(meta.w / aspectDiv)}:{Math.round(meta.h / aspectDiv)}</p>
+                  </div>
+                  <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-2xs">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Duration</span>
+                    <p className="font-extrabold text-slate-900 mt-0.5">{fmtTime(meta.dur)}</p>
+                  </div>
+                  <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-2xs">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Original Size</span>
+                    <p className="font-extrabold text-slate-900 mt-0.5">{formatBytes(file.size)}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Exported Video Result Preview */}
+              {exportedVideoUrl && (
+                <div className="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-sm space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-emerald-800">Exported Video Ready</h3>
+                      <p className="text-xs text-slate-500">
+                        {formatBytes(file.size)} → <strong className="text-slate-800">{formatBytes(exportedVideoSize)}</strong>
+                        {exportedVideoSize < file.size && (
+                          <span className="ml-1.5 text-emerald-600 font-bold">
+                            (-{Math.round(((file.size - exportedVideoSize) / Math.max(1, file.size)) * 100)}%)
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <a href={exportedVideoUrl} download={`${file.name.replace(/\.[^.]+$/, '')}-${preset}.webm`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline">
+                      <Download size={14} /> Download WebM
+                    </a>
+                  </div>
+                  <video src={exportedVideoUrl} controls className="w-full max-h-[38vh] rounded-xl bg-black" />
+                </div>
               )}
             </div>
           )}
 
-          {preset === 'gif-frames' && file && (
-            <button onClick={() => extractGifOrFrames(false)} disabled={loading} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-md">
-              {loading && <Loader2 size={14} className="animate-spin" />} Extract GIF Frames
-            </button>
+          {file && preset === 'gif-frames' && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-bold text-slate-700">{file.name} ({formatBytes(file.size)})</span>
+              <button type="button" onClick={() => void extractGifOrFrames(false)} disabled={loading} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">
+                {loading && <Loader2 size={14} className="animate-spin" />} Extract GIF Frames
+              </button>
+            </div>
           )}
 
           {gifResultUrl && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col items-center gap-3">
-              <img src={gifResultUrl} alt="Video GIF" className="max-h-72 rounded-lg" />
-              <a href={gifResultUrl} download="video.gif" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold no-underline">
-                <Download size={14} /> Download GIF
-              </a>
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3 text-center">
+              <img src={gifResultUrl} alt="Animated GIF preview" className="mx-auto max-h-80 rounded-xl border border-slate-200" />
+              <div className="flex items-center justify-center gap-3">
+                <span className="text-xs font-bold text-slate-500">GIF Size: {formatBytes(gifSize)}</span>
+                <a href={gifResultUrl} download="animated.gif" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline">
+                  <Download size={14} /> Download Animated GIF
+                </a>
+              </div>
             </div>
           )}
 
           {framesOut.length > 0 && (
             <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
-              <div className="flex flex-wrap justify-between items-center gap-2">
-                <span className="text-xs font-bold text-slate-700">Extracted {framesOut.length} frame(s)</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-700">{framesOut.length} frames extracted</span>
                 <div className="flex flex-wrap gap-2">
                   {preset === 'video-thumbnails' && (
-                    <button onClick={downloadStoryboard} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">
-                      <Download size={13} /> Download Grid PNG
+                    <button type="button" onClick={() => void downloadStoryboard()} className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">
+                      <Download size={13} /> Download Storyboard PNG
                     </button>
                   )}
                   <button
-                    onClick={async () => downloadBlob(await zipFilesInWorker(framesOut.map((f) => ({ name: f.name, blob: f.blob }))), 'frames.zip')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+                    type="button"
+                    onClick={async () => {
+                      const zip = await zipFilesInWorker(framesOut.map((f) => ({ name: f.name, blob: f.blob })));
+                      downloadBlob(zip, 'video-frames.zip');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
                   >
-                    <Download size={13} /> Download All (ZIP)
+                    <Download size={13} /> Download All as ZIP
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {framesOut.slice(0, 24).map((f) => (
-                  <img key={f.name} src={f.url} alt={f.name} onClick={() => downloadBlob(f.blob, f.name)} className="rounded-lg border border-slate-200 cursor-pointer hover:ring-2 hover:ring-indigo-400" />
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5 max-h-80 overflow-y-auto custom-scrollbar">
+                {framesOut.map((f) => (
+                  <button key={f.name} type="button" onClick={() => downloadBlob(f.blob, f.name)} className="group text-left cursor-pointer">
+                    <img src={f.url} alt={f.name} className="w-full h-20 object-cover rounded-lg border border-slate-200 group-hover:border-violet-400" />
+                    <span className="text-[10px] text-slate-500 block truncate mt-0.5">{f.name}</span>
+                  </button>
                 ))}
               </div>
             </div>

@@ -74,13 +74,31 @@ function convolve(src: Uint8ClampedArray, w: number, h: number, kernel: number[]
   return out;
 }
 
-function floodRemove(data: Uint8ClampedArray, w: number, h: number, tol: number, feather: number, targetRgb?: [number, number, number]) {
+function floodRemove(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+  tol: number,
+  feather: number,
+  targetRgb?: [number, number, number],
+  seedPoint?: [number, number],
+  globalMode = false
+) {
   const visited = new Uint8Array(w * h);
   const queue = new Int32Array(w * h);
   let head = 0, tail = 0;
 
-  // Determine seed color from corners if not supplied
-  const bg = targetRgb ?? [data[0], data[1], data[2]];
+  let bg: [number, number, number];
+  if (targetRgb) {
+    bg = targetRgb;
+  } else if (seedPoint) {
+    const sx = Math.max(0, Math.min(w - 1, seedPoint[0] | 0));
+    const sy = Math.max(0, Math.min(h - 1, seedPoint[1] | 0));
+    const sIdx = (sy * w + sx) * 4;
+    bg = [data[sIdx], data[sIdx + 1], data[sIdx + 2]];
+  } else {
+    bg = [data[0], data[1], data[2]];
+  }
   const maxDist = tol * 4.41; // scaled 0-441 Euclidean RGB distance
 
   const distAt = (idx: number) => {
@@ -90,15 +108,21 @@ function floodRemove(data: Uint8ClampedArray, w: number, h: number, tol: number,
     return Math.sqrt(dr * dr + dg * dg + db * db);
   };
 
-  if (!targetRgb) {
-    // Seed border pixels
-    for (let x = 0; x < w; x++) {
-      queue[tail++] = x;
-      queue[tail++] = (h - 1) * w + x;
-    }
-    for (let y = 1; y < h - 1; y++) {
-      queue[tail++] = y * w;
-      queue[tail++] = y * w + (w - 1);
+  if (!globalMode) {
+    if (seedPoint) {
+      const sx = Math.max(0, Math.min(w - 1, seedPoint[0] | 0));
+      const sy = Math.max(0, Math.min(h - 1, seedPoint[1] | 0));
+      queue[tail++] = sy * w + sx;
+    } else {
+      // Seed border pixels
+      for (let x = 0; x < w; x++) {
+        queue[tail++] = x;
+        queue[tail++] = (h - 1) * w + x;
+      }
+      for (let y = 1; y < h - 1; y++) {
+        queue[tail++] = y * w;
+        queue[tail++] = y * w + (w - 1);
+      }
     }
     while (head < tail) {
       const p = queue[head++];
@@ -323,10 +347,14 @@ self.onmessage = (ev: MessageEvent<WorkerRequest>) => {
       src[i + 2] = clamp(r * mat[6] + g * mat[7] + b * mat[8]);
     }
   } else if (mode === 'bg-flood') {
-    floodRemove(src, width, height, Number(params.tolerance ?? 22), Number(params.feather ?? 15));
+    const seedX = params.seedX !== undefined ? Number(params.seedX) : undefined;
+    const seedY = params.seedY !== undefined ? Number(params.seedY) : undefined;
+    const targetRgb = params.color1 && params.useColor === 1 ? hexToRgb(String(params.color1)) : undefined;
+    const seedPt: [number, number] | undefined = seedX !== undefined && seedY !== undefined ? [seedX, seedY] : undefined;
+    floodRemove(src, width, height, Number(params.tolerance ?? 22), Number(params.feather ?? 15), targetRgb, seedPt, false);
   } else if (mode === 'bg-chroma') {
     const rgb = hexToRgb(String(params.color1 || '#00ff00'));
-    floodRemove(src, width, height, Number(params.tolerance ?? 32), Number(params.feather ?? 20), rgb);
+    floodRemove(src, width, height, Number(params.tolerance ?? 32), Number(params.feather ?? 20), rgb, undefined, true);
   } else if (mode === 'bg-signature') {
     const thr = Number(params.threshold ?? 185);
     for (let i = 0; i < src.length; i += 4) {
