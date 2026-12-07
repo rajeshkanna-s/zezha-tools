@@ -17,6 +17,7 @@ import {
   type PfCeilingMode,
 } from './pfEngine';
 import { downloadBlob } from '../shared/download';
+import { NumericInput } from '@/components/NumericInput';
 
 type ActiveTab = 'retirement' | 'passbook' | 'pension' | 'withdrawal';
 
@@ -387,13 +388,15 @@ export const PfCalculator: React.FC = () => {
                   </label>
                   <div className="relative w-36">
                     <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">₹</span>
-                    <input
-                      type="number"
-                      min={1000}
-                      max={1000000}
-                      step={1000}
+                    <NumericInput
+                      min={0}
+                      max={5000000}
+                      fallbackValue={0}
+                      allowDecimal={false}
+                      formatIndian={true}
                       value={monthlyBasicDa}
-                      onChange={(e) => setMonthlyBasicDa(Math.max(0, Number(e.target.value) || 0))}
+                      onChange={(v) => setMonthlyBasicDa(v)}
+                      placeholder="50,000"
                       className="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold text-right text-slate-900 dark:text-slate-100"
                     />
                   </div>
@@ -476,50 +479,59 @@ export const PfCalculator: React.FC = () => {
               {/* Age & Existing Corpus Grid */}
               <div className="grid grid-cols-2 gap-3">
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                  Current Age
-                  <input
-                    type="number"
+                  Current Age <span className="font-normal text-slate-400">(18–59)</span>
+                  <NumericInput
                     min={18}
                     max={59}
+                    fallbackValue={28}
+                    allowDecimal={false}
                     value={currentAge}
-                    onChange={(e) => {
-                      const v = Math.max(18, Math.min(59, Number(e.target.value) || 18));
+                    onChange={(v) => {
                       setCurrentAge(v);
                       if (retirementAge <= v) setRetirementAge(Math.min(65, v + 5));
                     }}
+                    placeholder="28"
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                   />
                 </label>
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                  Retirement Age ({projection.yearsToRetire} yrs)
-                  <input
-                    type="number"
+                  Retirement Age <span className="font-normal text-slate-400">({projection.yearsToRetire} yrs)</span>
+                  <NumericInput
                     min={currentAge + 1}
                     max={65}
+                    fallbackValue={Math.max(currentAge + 1, 58)}
+                    allowDecimal={false}
                     value={safeRetireAge}
-                    onChange={(e) => setRetirementAge(Math.max(currentAge + 1, Math.min(65, Number(e.target.value) || 58)))}
+                    onChange={(v) => setRetirementAge(v)}
+                    placeholder="58"
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                   />
                 </label>
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                   Existing EPF Balance (₹)
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
-                    step={10000}
+                    max={1000000000}
+                    fallbackValue={0}
+                    allowDecimal={false}
+                    formatIndian={true}
                     value={existingBalance}
-                    onChange={(e) => setExistingBalance(Math.max(0, Number(e.target.value) || 0))}
+                    onChange={(v) => setExistingBalance(v)}
+                    placeholder="0"
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                   />
                 </label>
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                   Prior EPF Service (Yrs)
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
-                    max={35}
+                    max={40}
+                    fallbackValue={0}
+                    allowDecimal={true}
+                    maxDecimals={1}
                     value={existingServiceYears}
-                    onChange={(e) => setExistingServiceYears(Math.max(0, Math.min(35, Number(e.target.value) || 0)))}
+                    onChange={(v) => setExistingServiceYears(v)}
+                    placeholder="0"
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                   />
                 </label>
@@ -529,17 +541,29 @@ export const PfCalculator: React.FC = () => {
               <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <div className="flex justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                      <span>EPFO Rate</span>
-                      <span className="font-mono text-emerald-700 dark:text-emerald-400">{interestRatePct}% p.a.</span>
+                    <div className="flex justify-between items-center text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      <span>EPFO Rate (%)</span>
+                      {interestRatePct !== LATEST_EPF_RATE ? (
+                        <button
+                          type="button"
+                          onClick={() => setInterestRatePct(LATEST_EPF_RATE)}
+                          className="text-[10px] font-extrabold text-emerald-600 hover:underline cursor-pointer"
+                        >
+                          Reset 8.25%
+                        </button>
+                      ) : (
+                        <span className="font-mono text-emerald-700 dark:text-emerald-400">8.25% Official</span>
+                      )}
                     </div>
-                    <input
-                      type="number"
-                      min={4}
-                      max={12}
-                      step={0.05}
+                    <NumericInput
+                      min={0}
+                      max={15}
+                      fallbackValue={LATEST_EPF_RATE}
+                      allowDecimal={true}
+                      maxDecimals={2}
                       value={interestRatePct}
-                      onChange={(e) => setInterestRatePct(Math.max(0, Math.min(15, Number(e.target.value) || 0)))}
+                      onChange={(v) => setInterestRatePct(v)}
+                      placeholder="8.25"
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                     />
                   </div>
@@ -567,15 +591,15 @@ export const PfCalculator: React.FC = () => {
                       Voluntary PF (VPF Extra)
                     </span>
                     <span className="font-mono text-violet-700 dark:text-violet-300">
-                      +{vpfExtraPct}% ({fmtInr(projection.firstYearMonthlySplit.employeeVpf)}/mo)
+                      +{Math.min(vpfExtraPct, Math.max(0, 100 - employeePct))}% ({fmtInr(projection.firstYearMonthlySplit.employeeVpf)}/mo)
                     </span>
                   </div>
                   <input
                     type="range"
                     min={0}
-                    max={50}
+                    max={Math.max(0, Math.min(88, Math.round(100 - employeePct)))}
                     step={1}
-                    value={vpfExtraPct}
+                    value={Math.min(vpfExtraPct, Math.max(0, Math.round(100 - employeePct)))}
                     onChange={(e) => setVpfExtraPct(Number(e.target.value))}
                     className="w-full accent-violet-600"
                   />
@@ -601,24 +625,29 @@ export const PfCalculator: React.FC = () => {
                 <div className="grid grid-cols-3 gap-2">
                   <label className="text-[10px] font-bold text-slate-500">
                     Employee %
-                    <input
-                      type="number"
-                      min={10}
-                      max={12}
+                    <NumericInput
+                      min={0}
+                      max={100}
+                      fallbackValue={12}
+                      allowDecimal={true}
+                      maxDecimals={2}
                       value={employeePct}
-                      onChange={(e) => setEmployeePct(Math.max(0, Math.min(100, Number(e.target.value) || 12)))}
+                      onChange={(v) => setEmployeePct(v)}
+                      placeholder="12"
                       className="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                     />
                   </label>
                   <label className="text-[10px] font-bold text-slate-500">
                     Inflation %
-                    <input
-                      type="number"
+                    <NumericInput
                       min={0}
-                      max={12}
-                      step={0.5}
+                      max={15}
+                      fallbackValue={6}
+                      allowDecimal={true}
+                      maxDecimals={2}
                       value={inflationPct}
-                      onChange={(e) => setInflationPct(Math.max(0, Math.min(15, Number(e.target.value) || 0)))}
+                      onChange={(v) => setInflationPct(v)}
+                      placeholder="6"
                       className="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                     />
                   </label>
@@ -1024,68 +1053,85 @@ export const PfCalculator: React.FC = () => {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 Apr 1 Opening Balance (₹)
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  step={5000}
+                  max={1000000000}
+                  fallbackValue={0}
+                  allowDecimal={false}
+                  formatIndian={true}
                   value={pbOpening}
-                  onChange={(e) => setPbOpening(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setPbOpening}
+                  placeholder="0"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                 />
               </label>
               <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 Monthly Employee EPF (₹)
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  step={100}
+                  max={5000000}
+                  fallbackValue={0}
+                  allowDecimal={false}
+                  formatIndian={true}
                   value={pbEmpMonthly}
-                  onChange={(e) => setPbEmpMonthly(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setPbEmpMonthly}
+                  placeholder="0"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                 />
               </label>
               <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 Monthly Employer EPF (₹)
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  step={100}
+                  max={5000000}
+                  fallbackValue={0}
+                  allowDecimal={false}
+                  formatIndian={true}
                   value={pbErEpfMonthly}
-                  onChange={(e) => setPbErEpfMonthly(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setPbErEpfMonthly}
+                  placeholder="0"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                 />
               </label>
               <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 Monthly VPF (₹)
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  step={500}
+                  max={5000000}
+                  fallbackValue={0}
+                  allowDecimal={false}
+                  formatIndian={true}
                   value={pbVpfMonthly}
-                  onChange={(e) => setPbVpfMonthly(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setPbVpfMonthly}
+                  placeholder="0"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                 />
               </label>
               <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 EPFO Rate (% p.a.)
-                <input
-                  type="number"
-                  min={4}
-                  max={12}
-                  step={0.05}
+                <NumericInput
+                  min={0}
+                  max={15}
+                  fallbackValue={LATEST_EPF_RATE}
+                  allowDecimal={true}
+                  maxDecimals={2}
                   value={pbRate}
-                  onChange={(e) => setPbRate(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setPbRate}
+                  placeholder="8.25"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                 />
               </label>
               <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 Mid-Year Withdrawal (₹)
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  step={5000}
+                  max={1000000000}
+                  fallbackValue={0}
+                  allowDecimal={false}
+                  formatIndian={true}
                   value={pbWithdrawal}
-                  onChange={(e) => setPbWithdrawal(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setPbWithdrawal}
+                  placeholder="0"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs font-mono font-bold"
                 />
               </label>
@@ -1174,13 +1220,15 @@ export const PfCalculator: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
                 Last 60-Month Avg Basic+DA (₹)
-                <input
-                  type="number"
-                  min={5000}
-                  max={300000}
-                  step={1000}
+                <NumericInput
+                  min={0}
+                  max={5000000}
+                  fallbackValue={25000}
+                  allowDecimal={false}
+                  formatIndian={true}
                   value={epsBasicDa}
-                  onChange={(e) => setEpsBasicDa(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setEpsBasicDa}
+                  placeholder="40,000"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm font-mono font-bold"
                 />
               </label>
@@ -1294,24 +1342,29 @@ export const PfCalculator: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
                 Withdrawal Amount (₹)
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  step={5000}
+                  max={1000000000}
+                  fallbackValue={0}
+                  allowDecimal={false}
+                  formatIndian={true}
                   value={wdAmount}
-                  onChange={(e) => setWdAmount(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setWdAmount}
+                  placeholder="0"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm font-mono font-bold"
                 />
               </label>
               <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
                 Continuous EPF Service (Years)
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
-                  max={40}
-                  step={0.5}
+                  max={45}
+                  fallbackValue={0}
+                  allowDecimal={true}
+                  maxDecimals={2}
                   value={wdYears}
-                  onChange={(e) => setWdYears(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={setWdYears}
+                  placeholder="0"
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm font-mono font-bold"
                 />
               </label>

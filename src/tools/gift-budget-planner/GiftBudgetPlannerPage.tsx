@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { NumericInput } from '@/components/NumericInput';
 import {
     Gift, Calendar as CalendarIcon, PieChart, TrendingUp, Users,
     Plus, Trash2, Edit2, CheckCircle2, AlertCircle, Download,
@@ -225,19 +226,23 @@ export const GiftBudgetPlannerPage: React.FC = () => {
                         <div className="space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 mb-1">Monthly Income (Rs.)</label>
-                                <input
-                                    type="number"
+                                <NumericInput
+                                    min={0}
+                                    formatIndian={true}
+                                    allowDecimal={false}
                                     value={monthlyIncome}
-                                    onChange={(e) => setMonthlyIncome(Number(e.target.value) || 0)}
+                                    onChange={setMonthlyIncome}
                                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-primary"
                                 />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 mb-1">Annual Gifting Target (Rs.)</label>
-                                <input
-                                    type="number"
+                                <NumericInput
+                                    min={0}
+                                    formatIndian={true}
+                                    allowDecimal={false}
                                     value={annualBudget}
-                                    onChange={(e) => setAnnualBudget(Number(e.target.value) || 0)}
+                                    onChange={setAnnualBudget}
                                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-primary"
                                 />
                                 <p className="text-xs text-slate-500 mt-1">Recommended: 2% - 5% of income (Rs. {(monthlyIncome * 12 * 0.03).toLocaleString()})</p>
@@ -389,7 +394,7 @@ export const GiftBudgetPlannerPage: React.FC = () => {
 
                                 <div>
                                     <label className="block text-xs font-medium text-slate-600 mb-1">Budget (Rs.)</label>
-                                    <input type="number" value={formData.budget} onChange={e => setFormData({ ...formData, budget: Number(e.target.value) })} className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-1 focus:ring-primary outline-none" />
+                                    <NumericInput min={0} formatIndian={true} allowDecimal={false} value={formData.budget} onChange={v => setFormData({ ...formData, budget: v })} className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-1 focus:ring-primary outline-none" />
                                 </div>
 
                                 <div className="flex items-end">
@@ -438,10 +443,12 @@ export const GiftBudgetPlannerPage: React.FC = () => {
                                         {entry.purchased && (
                                             <div className="text-right flex-1 min-w-[80px]">
                                                 <p className="text-xs text-emerald-600 font-medium uppercase tracking-wide">Actual Spent</p>
-                                                <input
-                                                    type="number"
+                                                <NumericInput
+                                                    min={0}
+                                                    formatIndian={true}
+                                                    allowDecimal={false}
                                                     value={entry.actualSpent}
-                                                    onChange={(e) => updateActualSpent(entry.id, Number(e.target.value))}
+                                                    onChange={(v) => updateActualSpent(entry.id, v)}
                                                     className="w-24 text-right px-2 py-1 border border-emerald-200 rounded text-emerald-700 font-bold bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                                                     title="Edit actual spent amount"
                                                 />

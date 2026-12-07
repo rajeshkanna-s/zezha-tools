@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Calculator, Plus, Trash2 } from 'lucide-react';
 import { ToolShell, CopyBtn } from '../shared/ToolShell';
+import { NumericInput } from '@/components/NumericInput';
 import {
   CalcHero,
   CalcStatCard,
@@ -655,8 +656,8 @@ export const MathScienceUnitStudio: React.FC<{ preset?: MathSciencePreset }> = (
               {weightRows.map((row, idx) => (
                 <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                   <input value={row.label} onChange={(e) => setWeightRows((p) => p.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))} className="col-span-5 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
-                  <input type="number" value={row.val} onChange={(e) => setWeightRows((p) => p.map((x, i) => (i === idx ? { ...x, val: Number(e.target.value) || 0 } : x)))} className="col-span-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold tabular-nums" />
-                  <input type="number" value={row.weight} onChange={(e) => setWeightRows((p) => p.map((x, i) => (i === idx ? { ...x, weight: Number(e.target.value) || 0 } : x)))} className="col-span-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold tabular-nums" />
+                  <NumericInput value={row.val} allowNegative={true} onChange={(v) => setWeightRows((p) => p.map((x, i) => (i === idx ? { ...x, val: v } : x)))} className="col-span-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold tabular-nums" />
+                  <NumericInput value={row.weight} min={0} onChange={(v) => setWeightRows((p) => p.map((x, i) => (i === idx ? { ...x, weight: v } : x)))} className="col-span-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold tabular-nums" />
                   <button type="button" onClick={() => setWeightRows((p) => p.filter((_, i) => i !== idx))} className="col-span-1 p-2 text-rose-500 hover:bg-rose-50 rounded-lg justify-self-end cursor-pointer"><Trash2 size={14} /></button>
                 </div>
               ))}

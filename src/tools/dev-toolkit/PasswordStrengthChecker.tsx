@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { NumericInput } from '@/components/NumericInput';
 import { Eye, EyeOff, ShieldCheck, Check, X, Copy, RefreshCw, Download } from 'lucide-react';
 
 /* ── Common passwords & patterns ── */
@@ -384,7 +385,7 @@ export const PasswordStrengthChecker: React.FC = () => {
                                     <label className="text-xs font-semibold text-slate-600 w-20">Length</label>
                                     <input type="range" min={8} max={128} value={genLength} onChange={e => setGenLength(Number(e.target.value))}
                                         className="flex-1 accent-indigo-600" />
-                                    <input type="number" min={8} max={128} value={genLength} onChange={e => setGenLength(Math.max(8, Math.min(128, Number(e.target.value) || 8)))}
+                                    <NumericInput min={8} max={128} fallbackValue={16} allowDecimal={false} value={genLength} onChange={setGenLength}
                                         className="w-16 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-center focus:outline-none focus:ring-2 focus:ring-indigo-300" />
                                 </div>
                                 <div className="flex flex-wrap gap-3">
@@ -449,8 +450,8 @@ export const PasswordStrengthChecker: React.FC = () => {
                         <div className="flex items-end gap-3 mt-4 pt-3 border-t border-slate-100">
                             <div>
                                 <label className="text-xs font-semibold text-slate-600 block mb-1">Quantity (1-50)</label>
-                                <input type="number" min={1} max={50} value={genQuantity}
-                                    onChange={e => setGenQuantity(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                                <NumericInput min={1} max={50} allowDecimal={false} fallbackValue={1} value={genQuantity}
+                                    onChange={setGenQuantity}
                                     className="w-20 text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300" />
                             </div>
                             <button onClick={doGenerate}

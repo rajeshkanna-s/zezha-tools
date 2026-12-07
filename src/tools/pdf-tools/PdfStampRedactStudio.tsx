@@ -6,6 +6,7 @@ import {
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
 import { downloadBlob, formatBytes } from '../shared/download';
 import { getPdfJs } from '@/utils/pdfWorker';
+import { NumericInput } from '@/components/NumericInput';
 
 export type PdfStampPreset = 'pdf-watermark' | 'pdf-page-numbers' | 'pdf-header-footer' | 'pdf-add-date' | 'pdf-bates' | 'pdf-redact';
 
@@ -704,7 +705,7 @@ export const PdfStampRedactStudio: React.FC<{ preset?: PdfStampPreset }> = ({ pr
                 </div>
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block">
                   Starting Number
-                  <input type="number" min={1} value={startNum} onChange={(e) => setStartNum(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-1.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl text-xs font-mono" />
+                  <NumericInput min={1} allowDecimal={false} fallbackValue={1} value={startNum} onChange={setStartNum} className="mt-1 w-full px-3 py-1.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl text-xs font-mono" />
                 </label>
               </>
             )}
@@ -714,11 +715,11 @@ export const PdfStampRedactStudio: React.FC<{ preset?: PdfStampPreset }> = ({ pr
                 <div className="grid grid-cols-2 gap-2">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Start Number
-                    <input type="number" min={1} value={batesStart} onChange={(e) => setBatesStart(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg text-xs font-mono" />
+                    <NumericInput min={1} allowDecimal={false} fallbackValue={1} value={batesStart} onChange={setBatesStart} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg text-xs font-mono" />
                   </label>
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Zero Digits
-                    <input type="number" min={2} max={8} value={batesPad} onChange={(e) => setBatesPad(Math.max(2, Math.min(8, Number(e.target.value) || 4)))} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg text-xs font-mono" />
+                    <NumericInput min={2} max={8} allowDecimal={false} fallbackValue={4} value={batesPad} onChange={setBatesPad} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg text-xs font-mono" />
                   </label>
                 </div>
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block">

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { Home, LineChart, Building2, DollarSign, AlertTriangle, Info } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 import {
     LineChart as RechartsLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine
 } from 'recharts';
@@ -226,17 +227,17 @@ export const RentVsBuyCalculatorPage: React.FC = () => {
                             </div>
                             <div>
                                 <label className="block text-xs font-medium text-slate-500 mb-1">Property Price (Rs.)</label>
-                                <input type="number" value={propertyPrice} onChange={e => setPropertyPrice(Number(e.target.value))} className="w-full px-3 py-2 border rounded-md text-sm" />
+                                <NumericInput min={0} formatIndian={true} allowDecimal={false} value={propertyPrice} onChange={setPropertyPrice} className="w-full px-3 py-2 border rounded-md text-sm" />
                                 <p className="text-xs text-slate-400 mt-1">{formatLakhs(propertyPrice)}</p>
                             </div>
                             <div className="flex gap-4">
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-slate-500 mb-1">Down Pmt %</label>
-                                    <input type="number" value={downPaymentPct} onChange={e => setDownPaymentPct(Number(e.target.value))} className="w-full px-3 py-2 border rounded-md text-sm" />
+                                    <NumericInput min={0} max={100} value={downPaymentPct} onChange={setDownPaymentPct} className="w-full px-3 py-2 border rounded-md text-sm" />
                                 </div>
                                 <div className="flex-1">
                                     <label className="block text-xs font-medium text-slate-500 mb-1">Tenure (Yrs)</label>
-                                    <input type="number" value={loanTenure} onChange={e => setLoanTenure(Number(e.target.value))} className="w-full px-3 py-2 border rounded-md text-sm" />
+                                    <NumericInput min={1} max={40} fallbackValue={20} allowDecimal={false} value={loanTenure} onChange={setLoanTenure} className="w-full px-3 py-2 border rounded-md text-sm" />
                                 </div>
                             </div>
                             <div>
@@ -252,7 +253,7 @@ export const RentVsBuyCalculatorPage: React.FC = () => {
                         <div className="space-y-4">
                             <div>
                                 <label className="block text-xs font-medium text-slate-500 mb-1">Equivalent Monthly Rent</label>
-                                <input type="number" value={monthlyRent} onChange={e => setMonthlyRent(Number(e.target.value))} className="w-full px-3 py-2 border rounded-md text-sm" />
+                                <NumericInput min={0} formatIndian={true} allowDecimal={false} value={monthlyRent} onChange={setMonthlyRent} className="w-full px-3 py-2 border rounded-md text-sm" />
                             </div>
                             <div>
                                 <label className="flex justify-between text-xs font-medium text-slate-500 mb-1"><span>Annual Rent Increase</span> <span>{rentIncrease}%</span></label>

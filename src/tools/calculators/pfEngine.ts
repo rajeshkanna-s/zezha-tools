@@ -245,27 +245,42 @@ export function calculateEpsPension(params: {
       totalServiceYears,
       bonusWeightageYears: 0,
       pensionableServiceYears: totalServiceYears,
-      pensionableSalary: Math.min(finalMonthlyBasicDa, wageCeiling),
+      pensionableSalary: Math.min(Math.max(0, finalMonthlyBasicDa), wageCeiling),
       monthlyPension: 0,
       earlyOrDeferredFactorPct: 100,
       totalEpsContributed,
     };
   }
 
+  // EPFO EPS-95 rounding: 6 months or more counts as a full completed year
+  const roundedService = Math.floor(totalServiceYears) + (totalServiceYears % 1 >= 0.5 ? 1 : 0);
   const pensionableSalary = Math.min(Math.max(0, finalMonthlyBasicDa), wageCeiling);
-  const bonusWeightageYears = totalServiceYears >= 20 && retirementAge >= 58 ? 2 : 0;
-  const pensionableServiceYears = Math.min(35, totalServiceYears + bonusWeightageYears);
+  if (pensionableSalary <= 0) {
+    return {
+      eligible: false,
+      reason: 'Enter a positive monthly Basic + DA salary to estimate monthly EPS-95 pension.',
+      totalServiceYears: roundedService,
+      bonusWeightageYears: 0,
+      pensionableServiceYears: 0,
+      pensionableSalary: 0,
+      monthlyPension: 0,
+      earlyOrDeferredFactorPct: 100,
+      totalEpsContributed,
+    };
+  }
+  const bonusWeightageYears = roundedService >= 20 && retirementAge >= 58 ? 2 : 0;
+  const pensionableServiceYears = Math.min(35, roundedService + bonusWeightageYears);
 
   let factorPct = 100;
   if (retirementAge < 50) {
     return {
       eligible: false,
       reason: 'Monthly EPS pension starts at age 58 (or reduced early pension from age 50). Issue a Scheme Certificate to claim pension at age 58.',
-      totalServiceYears,
-      bonusWeightageYears: totalServiceYears >= 20 ? 2 : 0,
-      pensionableServiceYears: Math.min(35, totalServiceYears + (totalServiceYears >= 20 ? 2 : 0)),
+      totalServiceYears: roundedService,
+      bonusWeightageYears: roundedService >= 20 ? 2 : 0,
+      pensionableServiceYears: Math.min(35, roundedService + (roundedService >= 20 ? 2 : 0)),
       pensionableSalary,
-      monthlyPension: Math.max(1000, Math.round((pensionableSalary * Math.min(35, totalServiceYears + (totalServiceYears >= 20 ? 2 : 0))) / 70)),
+      monthlyPension: Math.max(1000, Math.round((pensionableSalary * Math.min(35, roundedService + (roundedService >= 20 ? 2 : 0))) / 70)),
       earlyOrDeferredFactorPct: 100,
       totalEpsContributed,
     };
@@ -290,7 +305,7 @@ export function calculateEpsPension(params: {
         : retirementAge > 58
         ? `Deferred EPS-95 pension bonus (+${(factorPct - 100).toFixed(1)}%) for deferring past age 58.`
         : `Full statutory EPS-95 monthly pension at age 58${bonusWeightageYears > 0 ? ' (includes +2 yr weightage bonus)' : ''}.`,
-    totalServiceYears,
+    totalServiceYears: roundedService,
     bonusWeightageYears,
     pensionableServiceYears,
     pensionableSalary,

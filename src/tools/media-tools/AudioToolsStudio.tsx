@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
 import { ContinueToBar } from '../shared/ContinueToBar';
+import { NumericInput } from '@/components/NumericInput';
 import { canvasToBlob, downloadBlob, formatBytes } from '../shared/download';
 import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
 
@@ -1041,16 +1042,17 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4 items-end">
               <label className="text-xs font-bold text-slate-700 block">
                 Start (s)
-                <input
-                  type="number"
-                  step="0.05"
+                <NumericInput
                   min={0}
-                  max={Math.max(0, trimEnd - 0.05)}
+                  max={Math.max(0, Number((trimEnd - 0.05).toFixed(2)))}
+                  fallbackValue={0}
+                  allowDecimal={true}
+                  maxDecimals={2}
                   value={trimStart}
-                  onChange={(e) => {
-                    const v = Math.max(0, Math.min(trimEnd - 0.05, Number(e.target.value) || 0));
-                    setTrimStart(Number(v.toFixed(2)));
-                    setPlayheadSec(v);
+                  onChange={(v) => {
+                    const rounded = Number(v.toFixed(2));
+                    setTrimStart(rounded);
+                    setPlayheadSec(rounded);
                   }}
                   className="mt-1.5 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:border-violet-500 focus:outline-none"
                 />
@@ -1058,16 +1060,14 @@ export const AudioToolsStudio: React.FC<{ preset?: AudioPreset }> = ({ preset = 
 
               <label className="text-xs font-bold text-slate-700 block">
                 End (s)
-                <input
-                  type="number"
-                  step="0.05"
-                  min={trimStart + 0.05}
+                <NumericInput
+                  min={Number((trimStart + 0.05).toFixed(2))}
                   max={Number(audioBuf.duration.toFixed(2))}
+                  fallbackValue={Number(audioBuf.duration.toFixed(2))}
+                  allowDecimal={true}
+                  maxDecimals={2}
                   value={trimEnd}
-                  onChange={(e) => {
-                    const v = Math.min(audioBuf.duration, Math.max(trimStart + 0.05, Number(e.target.value) || audioBuf.duration));
-                    setTrimEnd(Number(v.toFixed(2)));
-                  }}
+                  onChange={(v) => setTrimEnd(Number(v.toFixed(2)))}
                   className="mt-1.5 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:border-violet-500 focus:outline-none"
                 />
               </label>

@@ -3,6 +3,7 @@ import { Wand2, Download, Loader2 } from 'lucide-react';
 import { ToolShell, FileDropArea, CopyBtn } from '../shared/ToolShell';
 import { canvasToBlob, downloadBlob, downloadText, loadImageElement } from '../shared/download';
 import { encodeGifInWorker, zipFilesInWorker } from '@/workers/workerHelpers';
+import { NumericInput } from '@/components/NumericInput';
 
 export type CreativeImagePreset =
   | 'favicon-generator' | 'text-favicon' | 'image-to-ico' | 'app-icon-generator'
@@ -346,8 +347,8 @@ export const ImageCreativeStudio: React.FC<{ preset?: CreativeImagePreset }> = (
 
           {preset === 'placeholder-image' && (
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-              <label className="text-xs font-semibold text-slate-600">Width<input type="number" min={16} max={4000} value={phW} onChange={(e) => setPhW(Number(e.target.value) || 800)} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
-              <label className="text-xs font-semibold text-slate-600">Height<input type="number" min={16} max={4000} value={phH} onChange={(e) => setPhH(Number(e.target.value) || 450)} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
+              <label className="text-xs font-semibold text-slate-600">Width<NumericInput min={16} max={4000} allowDecimal={false} fallbackValue={800} value={phW} onChange={setPhW} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
+              <label className="text-xs font-semibold text-slate-600">Height<NumericInput min={16} max={4000} allowDecimal={false} fallbackValue={450} value={phH} onChange={setPhH} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
               <label className="text-xs font-semibold text-slate-600">Label<input type="text" value={phText} onChange={(e) => setPhText(e.target.value)} className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs" /></label>
               <label className="text-xs font-semibold text-slate-600">BG<input type="color" value={phBg} onChange={(e) => setPhBg(e.target.value)} className="mt-1 w-full h-8 rounded-lg border border-slate-200" /></label>
               <label className="text-xs font-semibold text-slate-600">Text<input type="color" value={phFg} onChange={(e) => setPhFg(e.target.value)} className="mt-1 w-full h-8 rounded-lg border border-slate-200" /></label>

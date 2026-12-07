@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { LineNumberedTextarea } from "./LineNumberedTextarea";
+import { NumericInput } from "@/components/NumericInput";
 
 const STOP_WORDS = new Set([
   "a", "about", "above", "after", "again", "against", "all", "am", "an", "and",
@@ -124,14 +125,13 @@ export const WordFrequencyCounter: React.FC = () => {
         </label>
         <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 select-none">
           Min word length:
-          <input
-            type="number"
+          <NumericInput
             min={1}
             max={50}
+            allowDecimal={false}
+            fallbackValue={1}
             value={minWordLength}
-            onChange={(e) =>
-              setMinWordLength(Math.max(1, parseInt(e.target.value) || 1))
-            }
+            onChange={setMinWordLength}
             className="w-14 text-xs border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-300"
           />
         </label>

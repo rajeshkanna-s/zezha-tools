@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronRight, ChevronLeft, DollarSign, Landmark, Target } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 import type { BaselineData } from './lifeDecisionEngine';
 import { getDefaultBaseline, totalMonthlyIncome, totalMonthlyExpenses, totalAssets, totalDebts } from './lifeDecisionEngine';
 
@@ -19,8 +20,8 @@ const InputField: React.FC<{ label: string; value: number; onChange: (v: number)
         <label className="text-xs font-semibold text-slate-500">{label}</label>
         <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all">
             {prefix && <span className="text-xs text-slate-400 font-bold">{prefix}</span>}
-            <input type="number" value={value || ''} onChange={e => onChange(Number(e.target.value) || 0)} min={min} max={max} step={step}
-                className="flex-1 bg-transparent text-sm font-semibold text-slate-800 outline-none min-w-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="0" />
+            <NumericInput value={value} onChange={onChange} min={min} max={max} formatIndian={prefix === '₹'} allowDecimal={step < 1}
+                className="flex-1 bg-transparent text-sm font-semibold text-slate-800 outline-none min-w-0" placeholder="0" />
             {suffix && <span className="text-xs text-slate-400 font-bold">{suffix}</span>}
         </div>
     </div>

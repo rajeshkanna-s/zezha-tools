@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { BarChart3, Plus, X, Info } from 'lucide-react';
 import { CurrencySelect } from './CurrencySelect';
+import { NumericInput } from '@/components/NumericInput';
 import './calculators.css';
 
 type Product = { id: number; name: string; qty: number; price: number };
@@ -126,8 +127,8 @@ export const ProfitLossCalculator: React.FC = () => {
                             {products.map(p => (
                                 <tr key={p.id}>
                                     <td><input type="text" className="calc-input" value={p.name} onChange={e => updProduct(p.id, 'name', e.target.value)} /></td>
-                                    <td><input type="number" className="calc-input" value={p.qty} onChange={e => updProduct(p.id, 'qty', e.target.value)} /></td>
-                                    <td><input type="number" className="calc-input" value={p.price} onChange={e => updProduct(p.id, 'price', e.target.value)} /></td>
+                                    <td><NumericInput className="calc-input" min={0} value={p.qty} onChange={v => updProduct(p.id, 'qty', String(v))} /></td>
+                                    <td><NumericInput className="calc-input" min={0} value={p.price} onChange={v => updProduct(p.id, 'price', String(v))} /></td>
                                     <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{fmt((p.qty || 0) * (p.price || 0))}</td>
                                     <td>{products.length > 1 && <button className="calc-pnl-del" onClick={() => delProduct(p.id)}><X size={14} /></button>}</td>
                                 </tr>
@@ -149,13 +150,13 @@ export const ProfitLossCalculator: React.FC = () => {
                 </div>
                 {cogsMode === 'stock_based' ? (
                     <div className="calc-input-row-2">
-                        <div className="calc-form-group"><label className="calc-label">Opening Stock:</label><input type="number" className="calc-input" value={openingStock} onChange={e => setOpeningStock(parseFloat(e.target.value || '0'))} /></div>
-                        <div className="calc-form-group"><label className="calc-label">Purchases:</label><input type="number" className="calc-input" value={purchases} onChange={e => setPurchases(parseFloat(e.target.value || '0'))} /></div>
-                        <div className="calc-form-group"><label className="calc-label">Direct Costs:</label><input type="number" className="calc-input" value={directCosts} onChange={e => setDirectCosts(parseFloat(e.target.value || '0'))} /></div>
-                        <div className="calc-form-group"><label className="calc-label">Closing Stock:</label><input type="number" className="calc-input" value={closingStock} onChange={e => setClosingStock(parseFloat(e.target.value || '0'))} /></div>
+                        <div className="calc-form-group"><label className="calc-label">Opening Stock:</label><NumericInput className="calc-input" min={0} value={openingStock} onChange={setOpeningStock} /></div>
+                        <div className="calc-form-group"><label className="calc-label">Purchases:</label><NumericInput className="calc-input" min={0} value={purchases} onChange={setPurchases} /></div>
+                        <div className="calc-form-group"><label className="calc-label">Direct Costs:</label><NumericInput className="calc-input" min={0} value={directCosts} onChange={setDirectCosts} /></div>
+                        <div className="calc-form-group"><label className="calc-label">Closing Stock:</label><NumericInput className="calc-input" min={0} value={closingStock} onChange={setClosingStock} /></div>
                     </div>
                 ) : (
-                    <div className="calc-form-group"><label className="calc-label">Cost Price / Unit:</label><input type="number" className="calc-input" value={costPerUnit} onChange={e => setCostPerUnit(parseFloat(e.target.value || '0'))} /></div>
+                    <div className="calc-form-group"><label className="calc-label">Cost Price / Unit:</label><NumericInput className="calc-input" min={0} value={costPerUnit} onChange={setCostPerUnit} /></div>
                 )}
             </div>
 
@@ -169,7 +170,7 @@ export const ProfitLossCalculator: React.FC = () => {
                             {opexItems.map(o => (
                                 <tr key={o.id}>
                                     <td><input type="text" className="calc-input" value={o.label} onChange={e => updOpex(o.id, 'label', e.target.value)} /></td>
-                                    <td><input type="number" className="calc-input" value={o.amount} onChange={e => updOpex(o.id, 'amount', e.target.value)} /></td>
+                                    <td><NumericInput className="calc-input" min={0} value={o.amount} onChange={v => updOpex(o.id, 'amount', String(v))} /></td>
                                     <td>{opexItems.length > 1 && <button className="calc-pnl-del" onClick={() => delOpex(o.id)}><X size={14} /></button>}</td>
                                 </tr>
                             ))}
@@ -183,9 +184,9 @@ export const ProfitLossCalculator: React.FC = () => {
             <div className="calc-card">
                 <h3 className="calc-title">4. Additional Costs & Tax</h3>
                 <div className="calc-input-row">
-                    <div className="calc-form-group"><label className="calc-label">Interest:</label><input type="number" className="calc-input" value={interest} onChange={e => setInterest(parseFloat(e.target.value || '0'))} /></div>
-                    <div className="calc-form-group"><label className="calc-label">Depreciation:</label><input type="number" className="calc-input" value={depreciation} onChange={e => setDepreciation(parseFloat(e.target.value || '0'))} /></div>
-                    <div className="calc-form-group"><label className="calc-label">Tax Rate %:</label><input type="number" className="calc-input" value={taxRate} min={0} max={100} onChange={e => setTaxRate(parseFloat(e.target.value || '0'))} /></div>
+                    <div className="calc-form-group"><label className="calc-label">Interest:</label><NumericInput className="calc-input" min={0} value={interest} onChange={setInterest} /></div>
+                    <div className="calc-form-group"><label className="calc-label">Depreciation:</label><NumericInput className="calc-input" min={0} value={depreciation} onChange={setDepreciation} /></div>
+                    <div className="calc-form-group"><label className="calc-label">Tax Rate %:</label><NumericInput className="calc-input" min={0} max={100} value={taxRate} onChange={setTaxRate} /></div>
                 </div>
             </div>
 

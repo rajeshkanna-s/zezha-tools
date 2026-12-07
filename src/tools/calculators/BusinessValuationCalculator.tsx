@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { TrendingUp, Building2, BarChart3, DollarSign, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 import './calculators.css';
 
 // ─── Industry Multiples (hardcoded lookup tables) ────────────────────────────
@@ -185,11 +186,11 @@ export const BusinessValuationCalculator: React.FC = () => {
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Business Age (years):</label>
-                        <input type="number" className="calc-input" value={businessAge} min={0} onChange={e => setBusinessAge(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" value={businessAge} min={0} max={200} allowDecimal={true} onChange={setBusinessAge} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">No. of Employees:</label>
-                        <input type="number" className="calc-input" value={employees} min={0} onChange={e => setEmployees(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" value={employees} min={0} max={1000000} allowDecimal={false} onChange={setEmployees} />
                     </div>
                 </div>
             </div>
@@ -200,26 +201,26 @@ export const BusinessValuationCalculator: React.FC = () => {
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Annual Revenue (₹):</label>
-                        <input type="number" className="calc-input" value={annualRevenue} onChange={e => setAnnualRevenue(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" value={annualRevenue} min={0} formatIndian={true} onChange={setAnnualRevenue} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Net Profit After Tax (₹):</label>
-                        <input type="number" className="calc-input" value={netProfit} onChange={e => setNetProfit(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" value={netProfit} allowNegative={true} formatIndian={true} onChange={setNetProfit} />
                     </div>
                 </div>
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Total Assets (₹):</label>
-                        <input type="number" className="calc-input" value={totalAssets} onChange={e => setTotalAssets(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" value={totalAssets} min={0} formatIndian={true} onChange={setTotalAssets} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Total Liabilities (₹):</label>
-                        <input type="number" className="calc-input" value={totalLiabilities} onChange={e => setTotalLiabilities(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" value={totalLiabilities} min={0} formatIndian={true} onChange={setTotalLiabilities} />
                     </div>
                 </div>
                 <div className="calc-form-group">
                     <label className="calc-label">Owner's Salary Drawn (₹/year):</label>
-                    <input type="number" className="calc-input" value={ownerSalary} onChange={e => setOwnerSalary(parseFloat(e.target.value || '0'))} />
+                    <NumericInput className="calc-input" value={ownerSalary} min={0} formatIndian={true} onChange={setOwnerSalary} />
                     <p style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Market replacement salary = ₹6,00,000/year. Difference adjusts valuation profit.</p>
                 </div>
             </div>
@@ -229,7 +230,7 @@ export const BusinessValuationCalculator: React.FC = () => {
                 <h3 className="calc-title">3. Growth & Premium Adjusters <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 400 }}>(Optional)</span></h3>
                 <div className="calc-form-group">
                     <label className="calc-label">YoY Revenue Growth % (avg last 2 years):</label>
-                    <input type="number" className="calc-input" value={revenueGrowth} onChange={e => setRevenueGrowth(parseFloat(e.target.value || '0'))} />
+                    <NumericInput className="calc-input" value={revenueGrowth} allowNegative={true} min={-100} max={1000} onChange={setRevenueGrowth} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6 }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#475569', cursor: 'pointer' }}>

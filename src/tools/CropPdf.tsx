@@ -3,6 +3,7 @@ import { useDropzone } from 'react-dropzone';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Upload, Loader2, Crop, FileText, X, Shield } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
@@ -219,7 +220,7 @@ export const CropPdf: React.FC = () => {
                                 {!applyToAll && (
                                     <div>
                                         <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">Page number</label>
-                                        <input type="number" min={1} max={totalPages} value={cropPage} onChange={e => setCropPage(Number(e.target.value))}
+                                        <NumericInput min={1} max={totalPages} fallbackValue={1} allowDecimal={false} value={cropPage} onChange={setCropPage}
                                             className="w-full max-w-[120px] px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-lime-200 font-medium" />
                                     </div>
                                 )}

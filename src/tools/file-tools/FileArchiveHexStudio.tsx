@@ -3,6 +3,7 @@ import { FolderArchive, Download, Loader2, FileSearch, Search, Trash2, ArrowRigh
 import { ToolShell, FileDropArea, CopyBtn } from '../shared/ToolShell';
 import { downloadBlob, formatBytes } from '../shared/download';
 import { unzipBlobInWorker, zipFilesInWorker } from '@/workers/workerHelpers';
+import { NumericInput } from '@/components/NumericInput';
 
 export type FileToolPreset =
   | 'zip-tool' | 'zip-create' | 'zip-browser'
@@ -313,7 +314,7 @@ export const FileArchiveHexStudio: React.FC<{ preset?: FileToolPreset }> = ({ pr
                 <label className="flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input type="checkbox" checked={autoNumber} onChange={(e) => setAutoNumber(e.target.checked)} className="accent-indigo-600" />
                   Auto-number from
-                  <input type="number" min={0} value={startNum} onChange={(e) => setStartNum(Math.max(0, Number(e.target.value) || 0))} className="w-14 px-2 py-1 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg font-mono text-xs" />
+                  <NumericInput min={0} allowDecimal={false} value={startNum} onChange={setStartNum} className="w-14 px-2 py-1 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg font-mono text-xs" />
                 </label>
                 <label className="flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input type="checkbox" checked={useRegex} onChange={(e) => setUseRegex(e.target.checked)} className="accent-indigo-600" />

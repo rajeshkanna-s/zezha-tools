@@ -3,6 +3,7 @@ import { Layers, Download, Loader2, Trash2, CheckCircle2 } from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
 import { canvasToBlob, downloadBlob, formatBytes, loadImageElement } from '../shared/download';
 import { zipFilesInWorker } from '@/workers/workerHelpers';
+import { NumericInput } from '@/components/NumericInput';
 
 export type ConvertBatchPreset =
   | 'image-convert' | 'image-optimizer' | 'jpg-to-png' | 'png-to-jpg'
@@ -152,11 +153,11 @@ export const ImageConvertBatchStudio: React.FC<{ preset?: ConvertBatchPreset }> 
 
             <label className="text-xs font-semibold text-slate-600">
               Max Dimension (px, 0=keep)
-              <input
-                type="number"
+              <NumericInput
                 min={0}
+                allowDecimal={false}
                 value={maxDim}
-                onChange={(e) => setMaxDim(Math.max(0, Number(e.target.value) || 0))}
+                onChange={setMaxDim}
                 className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"
               />
             </label>

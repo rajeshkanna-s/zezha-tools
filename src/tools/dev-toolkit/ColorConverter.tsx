@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Palette, Copy, Check } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 
 /* ──────────────── Color conversion utilities ──────────────── */
 interface RGB { r: number; g: number; b: number; }
@@ -205,12 +206,12 @@ export const ColorConverter: React.FC = () => {
                             className="flex-1 h-1.5 rounded-full appearance-none cursor-pointer"
                             style={{ accentColor: color }}
                         />
-                        <input
-                            type="number"
+                        <NumericInput
                             min={0}
                             max={255}
+                            allowDecimal={false}
                             value={val}
-                            onChange={e => updateFromRgb({ ...rgb, [key]: clamp(Number(e.target.value) || 0, 0, 255) })}
+                            onChange={v => updateFromRgb({ ...rgb, [key]: clamp(v, 0, 255) })}
                             className="w-14 text-xs text-center bg-slate-50 border border-slate-200 rounded px-1 py-0.5 font-mono"
                         />
                     </div>
@@ -228,9 +229,9 @@ export const ColorConverter: React.FC = () => {
                         className="flex-1 h-1.5 rounded-full appearance-none cursor-pointer"
                         style={{ accentColor: hex }}
                     />
-                    <input
-                        type="number" min={0} max={360} value={hsl.h}
-                        onChange={e => updateFromHsl({ ...hsl, h: clamp(Number(e.target.value) || 0, 0, 360) })}
+                    <NumericInput
+                        min={0} max={360} allowDecimal={false} value={hsl.h}
+                        onChange={v => updateFromHsl({ ...hsl, h: clamp(v, 0, 360) })}
                         className="w-14 text-xs text-center bg-slate-50 border border-slate-200 rounded px-1 py-0.5 font-mono"
                     />
                 </div>
@@ -242,9 +243,9 @@ export const ColorConverter: React.FC = () => {
                         className="flex-1 h-1.5 rounded-full appearance-none cursor-pointer"
                         style={{ accentColor: hex }}
                     />
-                    <input
-                        type="number" min={0} max={100} value={hsl.s}
-                        onChange={e => updateFromHsl({ ...hsl, s: clamp(Number(e.target.value) || 0, 0, 100) })}
+                    <NumericInput
+                        min={0} max={100} allowDecimal={false} value={hsl.s}
+                        onChange={v => updateFromHsl({ ...hsl, s: clamp(v, 0, 100) })}
                         className="w-14 text-xs text-center bg-slate-50 border border-slate-200 rounded px-1 py-0.5 font-mono"
                     />
                 </div>
@@ -256,9 +257,9 @@ export const ColorConverter: React.FC = () => {
                         className="flex-1 h-1.5 rounded-full appearance-none cursor-pointer"
                         style={{ accentColor: hex }}
                     />
-                    <input
-                        type="number" min={0} max={100} value={hsl.l}
-                        onChange={e => updateFromHsl({ ...hsl, l: clamp(Number(e.target.value) || 0, 0, 100) })}
+                    <NumericInput
+                        min={0} max={100} allowDecimal={false} value={hsl.l}
+                        onChange={v => updateFromHsl({ ...hsl, l: clamp(v, 0, 100) })}
                         className="w-14 text-xs text-center bg-slate-50 border border-slate-200 rounded px-1 py-0.5 font-mono"
                     />
                 </div>

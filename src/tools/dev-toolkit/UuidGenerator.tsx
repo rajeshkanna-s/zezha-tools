@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Fingerprint, Copy, Check, Download, RefreshCw, Trash2, Clock } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 
 /* ── ID Generation Functions ── */
 
@@ -273,9 +274,9 @@ export const UuidGenerator: React.FC = () => {
                 <div className="flex flex-wrap items-end gap-4">
                     <div>
                         <label className="text-xs font-semibold text-slate-600 block mb-1">Quantity (1-1000)</label>
-                        <input
-                            type="number" min={1} max={1000} value={quantity}
-                            onChange={e => setQuantity(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))}
+                        <NumericInput
+                            min={1} max={1000} allowDecimal={false} fallbackValue={1} value={quantity}
+                            onChange={setQuantity}
                             className="w-24 text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300"
                         />
                     </div>

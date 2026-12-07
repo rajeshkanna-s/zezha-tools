@@ -3,6 +3,7 @@ import { useDropzone } from 'react-dropzone';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Upload, Loader2, Scissors, FileText, X, Shield } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
@@ -233,12 +234,12 @@ export const SplitPdf: React.FC = () => {
                         <div className="grid grid-cols-2 gap-4 mb-6">
                             <div>
                                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">From Page</label>
-                                <input type="number" min={1} max={totalPages} value={rangeFrom} onChange={e => setRangeFrom(Number(e.target.value))}
+                                <NumericInput min={1} max={totalPages} fallbackValue={1} allowDecimal={false} value={rangeFrom} onChange={setRangeFrom}
                                     className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300 transition-all font-medium" />
                             </div>
                             <div>
                                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">To Page</label>
-                                <input type="number" min={rangeFrom} max={totalPages} value={rangeTo} onChange={e => setRangeTo(Number(e.target.value))}
+                                <NumericInput min={rangeFrom} max={totalPages} fallbackValue={totalPages} allowDecimal={false} value={rangeTo} onChange={setRangeTo}
                                     className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300 transition-all font-medium" />
                             </div>
                         </div>
@@ -247,7 +248,7 @@ export const SplitPdf: React.FC = () => {
                     {splitMode === 'every' && (
                         <div className="mb-6">
                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">Split every N pages</label>
-                            <input type="number" min={1} max={totalPages} value={everyN} onChange={e => setEveryN(Number(e.target.value))}
+                            <NumericInput min={1} max={totalPages} fallbackValue={1} allowDecimal={false} value={everyN} onChange={setEveryN}
                                 className="w-full max-w-xs px-4 py-3 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300 transition-all font-medium" />
                         </div>
                     )}

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Receipt, Info } from 'lucide-react';
 import { CurrencySelect } from './CurrencySelect';
+import { NumericInput } from '@/components/NumericInput';
 import './calculators.css';
 
 type CalcMode = 'exclusive' | 'inclusive';
@@ -125,13 +126,12 @@ export const GstVatCalculator: React.FC = () => {
                                 {r}%
                             </button>
                         ))}
-                        <input
-                            type="number"
+                        <NumericInput
                             className="calc-input"
                             value={gstRate}
                             min={0}
                             max={100}
-                            onChange={e => setGstRate(parseFloat(e.target.value || '0'))}
+                            onChange={setGstRate}
                             style={{ width: 80, textAlign: 'center' }}
                             placeholder="Custom"
                         />
@@ -141,7 +141,7 @@ export const GstVatCalculator: React.FC = () => {
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Cess % (luxury/sin goods):</label>
-                        <input type="number" className="calc-input" value={cessPct} min={0} onChange={e => setCessPct(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" value={cessPct} min={0} max={200} onChange={setCessPct} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Currency:</label>
@@ -157,14 +157,14 @@ export const GstVatCalculator: React.FC = () => {
                     <div className="calc-form-group">
                         <label className="calc-label">{mode === 'exclusive' ? `Base Price (before GST) (${currency}):` : `Total Price (GST inclusive) (${currency}):`}</label>
                         {mode === 'exclusive' ? (
-                            <input type="number" className="calc-input" value={basePrice} onChange={e => setBasePrice(parseFloat(e.target.value || '0'))} />
+                            <NumericInput className="calc-input" value={basePrice} min={0} onChange={setBasePrice} />
                         ) : (
-                            <input type="number" className="calc-input" value={totalPrice} onChange={e => setTotalPrice(parseFloat(e.target.value || '0'))} />
+                            <NumericInput className="calc-input" value={totalPrice} min={0} onChange={setTotalPrice} />
                         )}
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Quantity:</label>
-                        <input type="number" className="calc-input" value={quantity} min={1} onChange={e => setQuantity(Math.max(1, parseInt(e.target.value || '1')))} />
+                        <NumericInput className="calc-input" value={quantity} min={1} fallbackValue={1} allowDecimal={false} onChange={setQuantity} />
                     </div>
                 </div>
             </div>
@@ -230,11 +230,11 @@ export const GstVatCalculator: React.FC = () => {
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Input GST (ITC claimed):</label>
-                        <input type="number" className="calc-input" value={inputGst} onChange={e => setInputGst(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={inputGst} onChange={setInputGst} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Output GST (collected):</label>
-                        <input type="number" className="calc-input" value={outputGst} onChange={e => setOutputGst(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={outputGst} onChange={setOutputGst} />
                     </div>
                 </div>
                 {results.netGst !== null && (

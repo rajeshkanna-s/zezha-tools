@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Receipt, Download, Plus, Trash2, TrendingUp } from 'lucide-react';
 import { ToolShell } from '../shared/ToolShell';
+import { NumericInput } from '@/components/NumericInput';
 import {
   CalcHero,
   CalcStatCard,
@@ -707,7 +708,7 @@ export const BusinessSuiteStudio: React.FC<{ preset?: BusinessSuitePreset }> = (
             <label>Bill To<input value={toName} onChange={(e) => setToName(e.target.value)} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl" /></label>
             <div className="grid grid-cols-2 gap-2">
               <label>Currency<input value={currency} onChange={(e) => setCurrency(e.target.value)} className="mt-1 w-full px-2.5 py-2 border border-slate-200 rounded-xl" /></label>
-              <label>Tax %<input type="number" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value) || 0)} className="mt-1 w-full px-2.5 py-2 border border-slate-200 rounded-xl" /></label>
+              <label>Tax %<NumericInput min={0} max={100} value={taxRate} onChange={setTaxRate} className="mt-1 w-full px-2.5 py-2 border border-slate-200 rounded-xl" /></label>
             </div>
           </div>
 
@@ -715,8 +716,8 @@ export const BusinessSuiteStudio: React.FC<{ preset?: BusinessSuitePreset }> = (
             {items.map((it, idx) => (
               <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                 <input value={it.desc} onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, desc: e.target.value } : x)))} className="sm:col-span-6 px-3 py-2 border border-slate-200 rounded-xl text-xs" placeholder="Item / Service" />
-                <input type="number" value={it.qty} onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, qty: Number(e.target.value) || 0 } : x)))} className="sm:col-span-2 px-3 py-2 border border-slate-200 rounded-xl text-xs" />
-                <input type="number" value={it.price} onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, price: Number(e.target.value) || 0 } : x)))} className="sm:col-span-3 px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+                <NumericInput min={0} value={it.qty} onChange={(v) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, qty: v } : x)))} className="sm:col-span-2 px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+                <NumericInput min={0} value={it.price} onChange={(v) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, price: v } : x)))} className="sm:col-span-3 px-3 py-2 border border-slate-200 rounded-xl text-xs" />
                 <button type="button" onClick={() => setItems((p) => p.filter((_, i) => i !== idx))} className="sm:col-span-1 p-2 text-rose-500 hover:bg-rose-50 rounded-lg justify-self-end cursor-pointer"><Trash2 size={14} /></button>
               </div>
             ))}

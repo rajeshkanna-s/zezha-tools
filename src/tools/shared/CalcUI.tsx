@@ -1,4 +1,5 @@
 import React from 'react';
+import { NumericInput } from '@/components/NumericInput';
 import { CopyBtn } from './ToolShell';
 
 export type CalcTone = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'violet' | 'slate';
@@ -145,16 +146,13 @@ export const CalcInput: React.FC<{
           {prefix}
         </span>
       )}
-      <input
-        type="number"
+      <NumericInput
         value={Number.isFinite(value) ? value : 0}
         min={min}
         max={max}
-        step={step}
-        onChange={(e) => {
-          const parsed = parseFloat(e.target.value);
-          onChange(Number.isFinite(parsed) ? parsed : 0);
-        }}
+        allowDecimal={true}
+        fallbackValue={min !== undefined && min > 0 ? min : 0}
+        onChange={onChange}
         className={`w-full py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all ${
           prefix ? 'pl-8' : 'pl-3.5'
         } ${suffix ? 'pr-14' : 'pr-3.5'}`}

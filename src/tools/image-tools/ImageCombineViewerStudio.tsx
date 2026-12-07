@@ -3,6 +3,7 @@ import { Grid, Download, SplitSquareHorizontal, Stamp, EyeOff } from 'lucide-rea
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
 import { canvasToBlob, downloadBlob, loadImageElement } from '../shared/download';
 import { zipFilesInWorker } from '@/workers/workerHelpers';
+import { NumericInput } from '@/components/NumericInput';
 
 export type CombineViewerPreset =
   | 'image-split' | 'image-combine' | 'screenshot-stitch-vertical'
@@ -242,10 +243,10 @@ export const ImageCombineViewerStudio: React.FC<{ preset?: CombineViewerPreset }
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
             <label className="text-xs font-semibold text-slate-600">Rows
-              <input type="number" min={1} max={12} value={rows} onChange={(e) => setRows(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+              <NumericInput min={1} max={12} allowDecimal={false} fallbackValue={2} value={rows} onChange={setRows} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
             </label>
             <label className="text-xs font-semibold text-slate-600">Columns
-              <input type="number" min={1} max={12} value={cols} onChange={(e) => setCols(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+              <NumericInput min={1} max={12} allowDecimal={false} fallbackValue={2} value={cols} onChange={setCols} className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
             </label>
             <button onClick={splitAndDownload} className="col-span-2 sm:col-span-1 py-2.5 px-4 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center gap-1.5">
               <Download size={14} /> Download {rows * cols} Tiles (ZIP)
@@ -304,7 +305,7 @@ export const ImageCombineViewerStudio: React.FC<{ preset?: CombineViewerPreset }
                 ))}
                 <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 ml-2">
                   Gap
-                  <input type="number" min={0} max={100} value={gap} onChange={(e) => setGap(Number(e.target.value) || 0)} className="w-16 px-2 py-1 border border-slate-200 rounded-lg text-xs" />
+                  <NumericInput min={0} max={100} allowDecimal={false} value={gap} onChange={setGap} className="w-16 px-2 py-1 border border-slate-200 rounded-lg text-xs" />
                 </label>
               </div>
             )}

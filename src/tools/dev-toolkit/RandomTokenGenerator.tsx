@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { Key, Copy, Check, RefreshCw } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 
 const CHARSETS = {
     uppercase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
@@ -127,23 +128,25 @@ export const RandomTokenGenerator: React.FC = () => {
                 <div className="grid grid-cols-2 gap-3">
                     <div>
                         <label className="text-xs font-semibold text-slate-600 block mb-1">Token Length (1-256)</label>
-                        <input
-                            type="number"
+                        <NumericInput
                             min={1}
                             max={256}
+                            allowDecimal={false}
+                            fallbackValue={32}
                             value={length}
-                            onChange={e => { setLength(Math.max(1, Math.min(256, Number(e.target.value) || 1))); setActivePreset(null); }}
+                            onChange={v => { setLength(v); setActivePreset(null); }}
                             className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-300"
                         />
                     </div>
                     <div>
                         <label className="text-xs font-semibold text-slate-600 block mb-1">Quantity (1-100)</label>
-                        <input
-                            type="number"
+                        <NumericInput
                             min={1}
                             max={100}
+                            allowDecimal={false}
+                            fallbackValue={1}
                             value={quantity}
-                            onChange={e => setQuantity(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
+                            onChange={setQuantity}
                             className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-300"
                         />
                     </div>

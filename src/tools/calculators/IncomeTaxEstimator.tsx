@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Calculator, Plus, X, Info } from 'lucide-react';
+import { NumericInput } from '@/components/NumericInput';
 import './calculators.css';
 
 type TaxSlab = { id: number; lower: number; upper: number | null; rate: number };
@@ -168,14 +169,14 @@ export const IncomeTaxEstimator: React.FC = () => {
             <div className="calc-card">
                 <h3 className="calc-title">1. Income & Deductions</h3>
                 <div className="calc-input-row-2">
-                    <div className="calc-form-group"><label className="calc-label">Annual Gross Income (₹):</label><input type="number" className="calc-input" value={grossIncome} onChange={e => setGrossIncome(parseFloat(e.target.value || '0'))} /></div>
-                    <div className="calc-form-group"><label className="calc-label">Standard Deduction (₹):</label><input type="number" className="calc-input" value={stdDeduction} onChange={e => setStdDeduction(parseFloat(e.target.value || '0'))} /></div>
+                    <div className="calc-form-group"><label className="calc-label">Annual Gross Income (₹):</label><NumericInput className="calc-input" min={0} formatIndian={true} value={grossIncome} onChange={setGrossIncome} /></div>
+                    <div className="calc-form-group"><label className="calc-label">Standard Deduction (₹):</label><NumericInput className="calc-input" min={0} formatIndian={true} value={stdDeduction} onChange={setStdDeduction} /></div>
                 </div>
                 <div className="calc-input-row-2">
-                    <div className="calc-form-group"><label className="calc-label">Other Deductions (80C etc.):</label><input type="number" className="calc-input" value={otherDeductions} onChange={e => setOtherDeductions(parseFloat(e.target.value || '0'))} /></div>
-                    <div className="calc-form-group"><label className="calc-label">Exemptions (HRA etc.):</label><input type="number" className="calc-input" value={exemptions} onChange={e => setExemptions(parseFloat(e.target.value || '0'))} /></div>
+                    <div className="calc-form-group"><label className="calc-label">Other Deductions (80C etc.):</label><NumericInput className="calc-input" min={0} formatIndian={true} value={otherDeductions} onChange={setOtherDeductions} /></div>
+                    <div className="calc-form-group"><label className="calc-label">Exemptions (HRA etc.):</label><NumericInput className="calc-input" min={0} formatIndian={true} value={exemptions} onChange={setExemptions} /></div>
                 </div>
-                <div className="calc-form-group"><label className="calc-label">Cess %:</label><input type="number" className="calc-input" value={cessPct} style={{ maxWidth: 100 }} onChange={e => setCessPct(parseFloat(e.target.value || '0'))} /></div>
+                <div className="calc-form-group"><label className="calc-label">Cess %:</label><NumericInput className="calc-input" min={0} max={20} value={cessPct} style={{ maxWidth: 100 }} onChange={setCessPct} /></div>
             </div>
 
             {/* Tax Slabs */}
@@ -187,9 +188,9 @@ export const IncomeTaxEstimator: React.FC = () => {
                         <tbody>
                             {slabs.map(s => (
                                 <tr key={s.id}>
-                                    <td><input type="number" className="calc-input" value={s.lower} onChange={e => updSlab(s.id, 'lower', e.target.value)} /></td>
-                                    <td><input type="number" className="calc-input" value={s.upper ?? ''} placeholder="∞" onChange={e => updSlab(s.id, 'upper', e.target.value)} /></td>
-                                    <td><input type="number" className="calc-input" value={s.rate} onChange={e => updSlab(s.id, 'rate', e.target.value)} /></td>
+                                    <td><NumericInput className="calc-input" min={0} value={s.lower} onChange={v => updSlab(s.id, 'lower', String(v))} /></td>
+                                    <td><input type="text" inputMode="numeric" className="calc-input" value={s.upper ?? ''} placeholder="∞" onChange={e => updSlab(s.id, 'upper', e.target.value.replace(/[^0-9.]/g, ''))} /></td>
+                                    <td><NumericInput className="calc-input" min={0} max={100} value={s.rate} onChange={v => updSlab(s.id, 'rate', String(v))} /></td>
                                     <td>{slabs.length > 1 && <button className="calc-pnl-del" onClick={() => delSlab(s.id)}><X size={14} /></button>}</td>
                                 </tr>
                             ))}

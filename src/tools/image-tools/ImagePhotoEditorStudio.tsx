@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
 import { ContinueToBar } from '../shared/ContinueToBar';
+import { NumericInput } from '@/components/NumericInput';
 import { canvasToBlob, downloadBlob, formatBytes, loadImageElement } from '../shared/download';
 import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
 
@@ -784,12 +785,13 @@ export const ImagePhotoEditorStudio: React.FC<Props> = ({ preset = 'photo-editor
                   ].map((f) => (
                     <label key={f.label} className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                       {f.label}
-                      <input
-                        type="number"
+                      <NumericInput
                         min={f.label.startsWith('X') || f.label.startsWith('Y') ? 0 : 1}
                         max={f.max}
+                        fallbackValue={f.label.startsWith('X') || f.label.startsWith('Y') ? 0 : 1}
+                        allowDecimal={false}
                         value={f.val}
-                        onChange={(e) => f.set(Math.max(0, Math.min(f.max, Number(e.target.value) || 0)))}
+                        onChange={(v) => f.set(v)}
                         className="mt-1 w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg text-xs font-mono"
                       />
                     </label>
@@ -852,13 +854,13 @@ export const ImagePhotoEditorStudio: React.FC<Props> = ({ preset = 'photo-editor
                 <div className="grid grid-cols-2 gap-2">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Width (px)
-                    <input
-                      type="number"
+                    <NumericInput
                       min={1}
                       max={12000}
+                      fallbackValue={Math.max(1, cropW)}
+                      allowDecimal={false}
                       value={targetW}
-                      onChange={(e) => {
-                        const w = Math.max(1, Number(e.target.value) || 1);
+                      onChange={(w) => {
                         setTargetW(w);
                         if (lockRatio && cropW > 0) setTargetH(Math.max(1, Math.round((w * cropH) / cropW)));
                       }}
@@ -867,13 +869,13 @@ export const ImagePhotoEditorStudio: React.FC<Props> = ({ preset = 'photo-editor
                   </label>
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Height (px)
-                    <input
-                      type="number"
+                    <NumericInput
                       min={1}
                       max={12000}
+                      fallbackValue={Math.max(1, cropH)}
+                      allowDecimal={false}
                       value={targetH}
-                      onChange={(e) => {
-                        const h = Math.max(1, Number(e.target.value) || 1);
+                      onChange={(h) => {
                         setTargetH(h);
                         if (lockRatio && cropH > 0) setTargetW(Math.max(1, Math.round((h * cropW) / cropH)));
                       }}

@@ -13,6 +13,7 @@ import { getPdfJs } from '@/utils/pdfWorker';
 import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
 import { downloadBlob, formatBytes } from './shared/download';
 import { ContinueToBar } from './shared/ContinueToBar';
+import { NumericInput } from '@/components/NumericInput';
 import { SignatureModal } from './pdf-editor/SignatureModal';
 import { detectPdfFormFields, exportEditedPdf } from './pdf-editor/pdfExportEngine';
 import {
@@ -2520,13 +2521,13 @@ export const EditPdf: React.FC = () => {
               <div className="grid grid-cols-2 gap-2 items-end">
                 <label className="text-[11px] font-bold text-slate-500">
                   Size (pt)
-                  <input
-                    type="number"
+                  <NumericInput
                     min={6}
                     max={96}
+                    fallbackValue={12}
+                    allowDecimal={false}
                     value={Math.round(selectedItem?.fontSize || fontSize)}
-                    onChange={(e) => {
-                      const v = Math.max(6, Math.min(96, Number(e.target.value) || 12));
+                    onChange={(v) => {
                       setFontSize(v);
                       if (selectedItem) updateSelected({ fontSize: v });
                     }}

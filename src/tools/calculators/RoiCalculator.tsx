@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { TrendingUp, Plus, X, Info } from 'lucide-react';
 import { CurrencySelect } from './CurrencySelect';
+import { NumericInput } from '@/components/NumericInput';
 import './calculators.css';
 
 type CostItem = { id: number; label: string; amount: number };
@@ -101,11 +102,11 @@ export const RoiCalculator: React.FC = () => {
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Initial Investment ({currency}):</label>
-                        <input type="number" className="calc-input" value={initialInvestment} onChange={e => setInitialInvestment(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={initialInvestment} onChange={setInitialInvestment} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Final Value / Return ({currency}):</label>
-                        <input type="number" className="calc-input" value={finalValue} onChange={e => setFinalValue(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={finalValue} onChange={setFinalValue} />
                     </div>
                 </div>
             </div>
@@ -120,7 +121,7 @@ export const RoiCalculator: React.FC = () => {
                             {costItems.map(c => (
                                 <tr key={c.id}>
                                     <td><input type="text" className="calc-input" value={c.label} onChange={e => updCost(c.id, 'label', e.target.value)} /></td>
-                                    <td><input type="number" className="calc-input" value={c.amount} onChange={e => updCost(c.id, 'amount', e.target.value)} /></td>
+                                    <td><NumericInput className="calc-input" min={0} value={c.amount} onChange={v => updCost(c.id, 'amount', String(v))} /></td>
                                     <td>{costItems.length > 1 && <button className="calc-pnl-del" onClick={() => delCost(c.id)}><X size={14} /></button>}</td>
                                 </tr>
                             ))}
@@ -136,7 +137,7 @@ export const RoiCalculator: React.FC = () => {
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Duration:</label>
-                        <input type="number" className="calc-input" value={timeValue} min={0} onChange={e => setTimeValue(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" value={timeValue} min={0} onChange={setTimeValue} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Unit:</label>
@@ -153,11 +154,11 @@ export const RoiCalculator: React.FC = () => {
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Campaign Revenue:</label>
-                        <input type="number" className="calc-input" value={campaignRevenue} onChange={e => setCampaignRevenue(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={campaignRevenue} onChange={setCampaignRevenue} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Campaign Cost:</label>
-                        <input type="number" className="calc-input" value={campaignCost} onChange={e => setCampaignCost(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={campaignCost} onChange={setCampaignCost} />
                     </div>
                 </div>
             </div>

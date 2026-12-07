@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Target, Info } from 'lucide-react';
 import { CurrencySelect } from './CurrencySelect';
+import { NumericInput } from '@/components/NumericInput';
 import './calculators.css';
 
 export const BreakEvenCalculator: React.FC = () => {
@@ -82,16 +83,16 @@ export const BreakEvenCalculator: React.FC = () => {
                 </div>
                 <div className="calc-form-group">
                     <label className="calc-label">Total Fixed Costs (FC):</label>
-                    <input type="number" className="calc-input" value={fixedCosts} onChange={e => setFixedCosts(parseFloat(e.target.value || '0'))} />
+                    <NumericInput className="calc-input" min={0} value={fixedCosts} onChange={setFixedCosts} />
                 </div>
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Selling Price / Unit (SP):</label>
-                        <input type="number" className="calc-input" value={sellingPrice} onChange={e => setSellingPrice(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={sellingPrice} onChange={setSellingPrice} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Variable Cost / Unit (VC):</label>
-                        <input type="number" className="calc-input" value={variableCost} onChange={e => setVariableCost(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={variableCost} onChange={setVariableCost} />
                     </div>
                 </div>
             </div>
@@ -102,11 +103,11 @@ export const BreakEvenCalculator: React.FC = () => {
                 <div className="calc-input-row-2">
                     <div className="calc-form-group">
                         <label className="calc-label">Expected Sales (Units):</label>
-                        <input type="number" className="calc-input" value={expectedUnits} onChange={e => setExpectedUnits(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} allowDecimal={false} value={expectedUnits} onChange={setExpectedUnits} />
                     </div>
                     <div className="calc-form-group">
                         <label className="calc-label">Target Profit ({currency}):</label>
-                        <input type="number" className="calc-input" value={targetProfit} onChange={e => setTargetProfit(parseFloat(e.target.value || '0'))} />
+                        <NumericInput className="calc-input" min={0} value={targetProfit} onChange={setTargetProfit} />
                     </div>
                 </div>
             </div>

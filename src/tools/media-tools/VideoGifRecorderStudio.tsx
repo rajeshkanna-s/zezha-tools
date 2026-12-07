@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { ToolShell, FileDropArea } from '../shared/ToolShell';
 import { ContinueToBar } from '../shared/ContinueToBar';
+import { NumericInput } from '@/components/NumericInput';
 import { canvasToBlob, downloadBlob, formatBytes, loadImageElement } from '../shared/download';
 import { encodeGifInWorker, zipFilesInWorker } from '@/workers/workerHelpers';
 import { consumeToolHandoff, stageToolHandoff } from '@/utils/toolHandoff';
@@ -1308,32 +1309,34 @@ export const VideoGifRecorderStudio: React.FC<{ preset?: VideoMediaPreset }> = (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
                     <label className="text-xs font-bold text-slate-700">
                       Start (s)
-                      <input
-                        type="number"
-                        step="0.05"
+                      <NumericInput
                         min={0}
-                        max={Math.max(0, endSec - 0.1)}
+                        max={Math.max(0, Number((endSec - 0.1).toFixed(2)))}
+                        fallbackValue={0}
+                        allowDecimal={true}
+                        maxDecimals={2}
                         value={startSec}
-                        onChange={(e) => {
-                          const v = Math.max(0, Math.min(endSec - 0.1, Number(e.target.value) || 0));
-                          setStartSec(Number(v.toFixed(2)));
-                          seekVideoTo(v);
+                        onChange={(v) => {
+                          const rounded = Number(v.toFixed(2));
+                          setStartSec(rounded);
+                          seekVideoTo(rounded);
                         }}
                         className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold"
                       />
                     </label>
                     <label className="text-xs font-bold text-slate-700">
                       End (s)
-                      <input
-                        type="number"
-                        step="0.05"
-                        min={startSec + 0.1}
+                      <NumericInput
+                        min={Number((startSec + 0.1).toFixed(2))}
                         max={Number(meta.dur.toFixed(2))}
+                        fallbackValue={Number(meta.dur.toFixed(2))}
+                        allowDecimal={true}
+                        maxDecimals={2}
                         value={endSec}
-                        onChange={(e) => {
-                          const v = Math.min(meta.dur, Math.max(startSec + 0.1, Number(e.target.value) || meta.dur));
-                          setEndSec(Number(v.toFixed(2)));
-                          seekVideoTo(v);
+                        onChange={(v) => {
+                          const rounded = Number(v.toFixed(2));
+                          setEndSec(rounded);
+                          seekVideoTo(rounded);
                         }}
                         className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold"
                       />
