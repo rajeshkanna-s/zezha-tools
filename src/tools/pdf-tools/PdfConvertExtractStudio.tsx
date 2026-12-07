@@ -99,8 +99,17 @@ export const PdfConvertExtractStudio: React.FC<{ preset?: PdfConvertPreset }> = 
       const buf = await f.arrayBuffer();
       if (preset === 'docx-to-pdf' && docxHostRef.current) {
         const host = docxHostRef.current;
-        host.innerHTML = '';
+        host.textContent = '';
         await renderAsync(buf, host);
+        // Strip any active scripts or inline event handlers from rendered DOCX DOM
+        host.querySelectorAll('script, iframe, object, embed, form').forEach((el) => el.remove());
+        host.querySelectorAll('*').forEach((el) => {
+          Array.from(el.attributes).forEach((attr) => {
+            if (/^on/i.test(attr.name) || (/^(href|src|xlink:href)$/i.test(attr.name) && /^\s*javascript:/i.test(attr.value))) {
+              el.removeAttribute(attr.name);
+            }
+          });
+        });
         const prevMaxH = host.style.maxHeight;
         const prevOverflow = host.style.overflow;
         host.style.maxHeight = 'none';

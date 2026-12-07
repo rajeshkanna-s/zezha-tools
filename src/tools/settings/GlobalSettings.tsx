@@ -56,6 +56,7 @@ import {
     RECENT_FILES_EVENT,
     type RecentFileMeta,
 } from '@/services/recentFilesStore';
+import { isForbiddenObjectKey } from '@/utils/security';
 
 interface GlobalSettingsProps {
     onNavigateSection?: (sectionId: string) => void;
@@ -309,13 +310,30 @@ export const GlobalSettings: React.FC<GlobalSettingsProps> = ({ onNavigateSectio
     const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error('Backup file is too large (maximum 5 MB).');
+            if (fileRef.current) fileRef.current.value = '';
+            return;
+        }
 
         const reader = new FileReader();
         reader.onload = (event) => {
             try {
                 const data = JSON.parse(event.target?.result as string);
-                if (typeof data !== 'object' || data === null) {
+                if (typeof data !== 'object' || data === null || Array.isArray(data)) {
                     throw new Error('Invalid backup file structure');
+                }
+
+                const entries = Object.entries(data).filter(
+                    ([key]) =>
+                        typeof key === 'string' &&
+                        key.length > 0 &&
+                        key.length <= 128 &&
+                        !isForbiddenObjectKey(key) &&
+                        !key.startsWith('sb-')
+                );
+                if (entries.length === 0 || entries.length > 500) {
+                    throw new Error('Invalid backup entry count');
                 }
 
                 if (
@@ -327,8 +345,7 @@ export const GlobalSettings: React.FC<GlobalSettingsProps> = ({ onNavigateSectio
                     return;
                 }
 
-                Object.keys(data).forEach((key) => {
-                    const value = data[key];
+                entries.forEach(([key, value]) => {
                     localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
                 });
 

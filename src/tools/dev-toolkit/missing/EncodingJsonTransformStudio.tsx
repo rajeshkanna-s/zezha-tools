@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Binary, Braces } from 'lucide-react';
 import { ToolShell, CopyBtn } from '../../shared/ToolShell';
+import { isForbiddenObjectKey } from '@/utils/security';
 
 export type EncJsonPreset =
   | 'hex-encoder' | 'hex-decoder' | 'binary-converter' | 'ascii-converter' | 'octal-converter'
@@ -83,13 +84,17 @@ function sortKeysDeep(v: unknown): unknown {
 }
 
 function unflattenJson(flat: Record<string, unknown>): Record<string, unknown> {
-  const root: Record<string, unknown> = {};
+  const root: Record<string, unknown> = Object.create(null);
   for (const [key, val] of Object.entries(flat)) {
     const parts = key.split('.');
-    let cur = root;
+    if (parts.some((p) => isForbiddenObjectKey(p))) continue;
+    let cur: Record<string, unknown> = root;
     for (let i = 0; i < parts.length - 1; i++) {
-      if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
-      cur = cur[parts[i]] as Record<string, unknown>;
+      const seg = parts[i];
+      if (!Object.prototype.hasOwnProperty.call(cur, seg) || !cur[seg] || typeof cur[seg] !== 'object') {
+        cur[seg] = Object.create(null);
+      }
+      cur = cur[seg] as Record<string, unknown>;
     }
     cur[parts[parts.length - 1]] = val;
   }
@@ -189,9 +194,8 @@ export const EncodingJsonTransformStudio: React.FC<{ preset?: EncJsonPreset }> =
         return input.replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m] || m));
       }
       if (preset === 'html-decode') {
-        const ta = document.createElement('textarea');
-        ta.innerHTML = input;
-        return ta.value;
+        const doc = new DOMParser().parseFromString(input, 'text/html');
+        return doc.documentElement.textContent ?? '';
       }
       if (preset === 'base64-decode') {
         const b64 = input.trim().replace(/-/g, '+').replace(/_/g, '/');

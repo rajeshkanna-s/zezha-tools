@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Globe, GitBranch, Send, Loader2 } from 'lucide-react';
 import { ToolShell, CopyBtn } from '../../shared/ToolShell';
+import { isSafeHttpUrl } from '@/utils/security';
 
 export type UrlHttpGitPreset =
   | 'url-parser' | 'url-cleaner' | 'utm-cleaner' | 'query-string-builder' | 'query-string-parser' | 'utm-builder'
@@ -125,13 +126,18 @@ export const UrlHttpGitStudio: React.FC<{ preset?: UrlHttpGitPreset }> = ({ pres
   const sendHttpRequest = async () => {
     setLoading(true);
     try {
+      if (!isSafeHttpUrl(reqUrl)) {
+        throw new Error('Only valid http:// and https:// URLs are allowed.');
+      }
       const headers = JSON.parse(reqHeaders || '{}');
       const res = await fetch(reqUrl, {
         method,
         headers,
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
         body: method !== 'GET' && method !== 'HEAD' && reqBody ? reqBody : undefined,
       });
-      const text = await res.text();
+      const text = (await res.text()).slice(0, 500_000);
       setHttpResp(`HTTP ${res.status} ${res.statusText}\n\n${text}`);
     } catch (e) {
       setHttpResp(`Request error (CORS or network): ${e instanceof Error ? e.message : String(e)}`);

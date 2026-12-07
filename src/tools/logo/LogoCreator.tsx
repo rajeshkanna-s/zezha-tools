@@ -1,4 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import DOMPurify from 'dompurify';
+import { sanitizeSvgColor, sanitizeSvgId } from '@/utils/security';
 import {
   Undo2, Redo2, Download, Trash2, Copy, ChevronUp, ChevronDown,
   Type, Shapes, Palette, Image as ImageIcon, LayoutTemplate,
@@ -44,19 +46,28 @@ function bgStyle(bg: CanvasBackground): React.CSSProperties {
 
 function ShapeSVG({ layer }: { layer: ShapeLayer }) {
   const { shapeType, width: w, height: h, fill, stroke, strokeWidth, strokeDash, fillType, gradientColor1, gradientColor2 } = layer;
-  const gid = `sg-${layer.id || 'p'}`;
-  const fillAttr = fillType === 'none' ? 'none' : fillType === 'gradient' ? `url(#${gid})` : fill;
-  const strokeParts = stroke !== 'none' && strokeWidth > 0
-    ? `stroke="${stroke}" stroke-width="${strokeWidth}"${strokeDash ? ' stroke-dasharray="8 4"' : ''}`
+  const gid = `sg-${sanitizeSvgId(layer.id || 'p')}`;
+  const safeFill = sanitizeSvgColor(fill, '#4f46e5');
+  const safeStroke = sanitizeSvgColor(stroke, 'none');
+  const safeG1 = sanitizeSvgColor(gradientColor1, '#4f46e5');
+  const safeG2 = sanitizeSvgColor(gradientColor2, '#7c3aed');
+  const safeStrokeW = Number.isFinite(strokeWidth) ? Math.max(0, Math.min(100, strokeWidth)) : 0;
+  const fillAttr = fillType === 'none' ? 'none' : fillType === 'gradient' ? `url(#${gid})` : safeFill;
+  const strokeParts = safeStroke !== 'none' && safeStrokeW > 0
+    ? `stroke="${safeStroke}" stroke-width="${safeStrokeW}"${strokeDash ? ' stroke-dasharray="8 4"' : ''}`
     : '';
 
   const gradDef = fillType === 'gradient'
-    ? `<defs><linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${gradientColor1}"/><stop offset="100%" stop-color="${gradientColor2}"/></linearGradient></defs>`
+    ? `<defs><linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${safeG1}"/><stop offset="100%" stop-color="${safeG2}"/></linearGradient></defs>`
     : '';
 
   const inner = getShapeSVGElement(shapeType, w, h, fillAttr, strokeParts);
+  const safeSvgInner = DOMPurify.sanitize(gradDef + inner, {
+    USE_PROFILES: { svg: true },
+    FORBID_TAGS: ['script', 'foreignObject', 'iframe'],
+  });
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} dangerouslySetInnerHTML={{ __html: gradDef + inner }} />
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} dangerouslySetInnerHTML={{ __html: safeSvgInner }} />
   );
 }
 

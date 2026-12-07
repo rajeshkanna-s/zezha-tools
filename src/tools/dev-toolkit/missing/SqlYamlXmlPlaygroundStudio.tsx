@@ -136,19 +136,68 @@ export const SqlYamlXmlPlaygroundStudio: React.FC<{ preset?: SqlYamlPlaygroundPr
   }, [preset, input, tableName, mockData, yamlToJson]);
 
   const runJs = () => {
-    const logs: string[] = [];
-    const customConsole = {
-      log: (...args: unknown[]) => logs.push(args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ')),
-      error: (...args: unknown[]) => logs.push('ERROR: ' + args.map(String).join(' ')),
+    setJsLogs(['// Running in isolated sandbox...']);
+    const nonce = `zjs_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.style.display = 'none';
+
+    let settled = false;
+    const cleanup = () => {
+      window.removeEventListener('message', onMsg);
+      clearTimeout(timer);
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
     };
-    try {
-      const fn = new Function('console', input);
-      const res = fn(customConsole);
-      if (res !== undefined) logs.push(`=> ${String(res)}`);
-    } catch (e) {
-      logs.push(`Exception: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    setJsLogs(logs);
+
+    const onMsg = (ev: MessageEvent) => {
+      if (ev.source !== iframe.contentWindow) return;
+      if (!ev.data || ev.data.nonce !== nonce) return;
+      settled = true;
+      const out = Array.isArray(ev.data.logs) ? ev.data.logs.map((x: unknown) => String(x)).slice(0, 200) : [];
+      setJsLogs(out.length > 0 ? out : ['// Completed with no console output']);
+      cleanup();
+    };
+
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        setJsLogs(['Execution timed out after 3000ms (sandbox terminated).']);
+        cleanup();
+      }
+    }, 3000);
+
+    window.addEventListener('message', onMsg);
+
+    const safeCodeJson = JSON.stringify(input).replace(/<\//g, '<\\/');
+    iframe.srcdoc = `<!doctype html><html><body><script>
+      (function () {
+        var logs = [];
+        var fmt = function (a) {
+          if (typeof a === 'object' && a !== null) {
+            try { return JSON.stringify(a); } catch (e) { return String(a); }
+          }
+          return String(a);
+        };
+        var push = function (line) { if (logs.length < 200) logs.push(line); };
+        var customConsole = {
+          log: function () { push(Array.prototype.slice.call(arguments).map(fmt).join(' ')); },
+          info: function () { push(Array.prototype.slice.call(arguments).map(fmt).join(' ')); },
+          warn: function () { push('WARN: ' + Array.prototype.slice.call(arguments).map(fmt).join(' ')); },
+          error: function () { push('ERROR: ' + Array.prototype.slice.call(arguments).map(fmt).join(' ')); }
+        };
+        try {
+          var code = ${safeCodeJson};
+          var fn = new Function('console', code);
+          var res = fn(customConsole);
+          if (res !== undefined) push('=> ' + fmt(res));
+        } catch (err) {
+          push('Exception: ' + (err && err.message ? err.message : String(err)));
+        }
+        parent.postMessage({ nonce: ${JSON.stringify(nonce)}, logs: logs }, '*');
+      })();
+    <\/script></body></html>`;
+
+    document.body.appendChild(iframe);
   };
 
   const exportCodePng = async () => {
@@ -206,7 +255,8 @@ export const SqlYamlXmlPlaygroundStudio: React.FC<{ preset?: SqlYamlPlaygroundPr
           <iframe
             title="Sandbox Preview"
             sandbox=""
-            srcDoc={preset === 'css-playground' ? `<style>${input}</style><div class="card">Preview Element</div>` : input}
+            referrerPolicy="no-referrer"
+            srcDoc={preset === 'css-playground' ? `<style>${input.replace(/<\/style/gi, '')}</style><div class="card">Preview Element</div>` : input}
             className="w-full h-80 bg-white border border-slate-200 rounded-2xl"
           />
         </div>

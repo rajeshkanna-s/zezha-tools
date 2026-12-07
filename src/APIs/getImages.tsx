@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { isSafeHttpUrl, safeOpenExternal } from "@/utils/security";
 import {
   Search, Download, Loader2, Sparkles, Check,
   AlertCircle, ExternalLink, Image as ImageIcon, ChevronDown,
@@ -37,15 +38,22 @@ const ImageSearchDownloader: React.FC = () => {
       setError("Please enter a keyword to search.");
       return;
     }
+    const apiKey = import.meta.env.VITE_PEXELS_API_KEY;
+    if (!apiKey) {
+      setError("Pexels API key is not configured. Set VITE_PEXELS_API_KEY in your environment variables.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
       const response = await fetch(
-        `https://api.pexels.com/v1/search?query=${q}&per_page=${imageCount}`,
+        `https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=${Math.min(80, Math.max(1, imageCount))}`,
         {
           headers: {
-            Authorization: "idntiRbiNdSOHh8rupUcWKK1RzcXNOaz68TK8BGyG9p1blOcz3XHXOF4",
+            Authorization: apiKey,
           },
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
         }
       );
       if (!response.ok) {
@@ -87,8 +95,8 @@ const ImageSearchDownloader: React.FC = () => {
       window.URL.revokeObjectURL(blobUrl);
     } catch (err) {
       console.error("Download failed:", err);
-      // Fallback: Open in new tab if CORS fails
-      window.open(url, "_blank");
+      // Fallback: Open in new tab safely if CORS fails
+      safeOpenExternal(url);
     } finally {
       setDownloadingId(null);
     }
@@ -294,9 +302,9 @@ const ImageSearchDownloader: React.FC = () => {
                         </span>
                       </div>
                       <a
-                        href={img.photographer_url}
+                        href={isSafeHttpUrl(img.photographer_url) ? img.photographer_url : "#"}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="text-xs font-bold text-slate-700 hover:text-indigo-600 transition-colors truncate max-w-full inline-flex items-center gap-1"
                         title={`View ${img.photographer} on Pexels`}
                       >

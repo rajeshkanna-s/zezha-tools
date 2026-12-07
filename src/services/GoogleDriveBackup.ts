@@ -9,6 +9,7 @@
  */
 
 import { supabase } from '@/integrations/supabase/client';
+import { isForbiddenObjectKey } from '@/utils/security';
 
 /* ── Constants ──────────────────────────────────────────────────── */
 
@@ -56,8 +57,8 @@ let clientIdPromise: Promise<string> | null = null;
 
 /* ── Constants for Supabase ─────────────────────────────────────── */
 
-const SUPABASE_URL = 'https://xprafkvyhdztdxprbqfw.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwcmFma3Z5aGR6dGR4cHJicWZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4MjQwMTAsImV4cCI6MjA4NzQwMDAxMH0.SfZlsqmQr9vCFQhCnma5hKSRqUzLo_dQ9t3FLpa0QGE';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://xprafkvyhdztdxprbqfw.supabase.co';
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwcmFma3Z5aGR6dGR4cHJicWZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4MjQwMTAsImV4cCI6MjA4NzQwMDAxMH0.SfZlsqmQr9vCFQhCnma5hKSRqUzLo_dQ9t3FLpa0QGE';
 
 /* ── Helpers ────────────────────────────────────────────────────── */
 
@@ -497,22 +498,25 @@ export const restoreFromDrive = async (
     throw new Error('Backup file is corrupted. Unable to parse JSON.');
   }
 
-  if (!parsed.data || typeof parsed.data !== 'object') {
+  if (!parsed.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) {
     throw new Error('Invalid backup format — missing data payload.');
   }
 
-  // Write to localStorage
+  // Write to localStorage safely (filter prototype keys, auth tokens, and huge payloads)
   const data = parsed.data as Record<string, any>;
-  const keys = Object.keys(data);
-  const skipKeys = [META_KEY, 'sb-xprafkvyhdztdxprbqfw-auth-token'];
+  const keys = Object.keys(data).slice(0, 500);
+  const skipKeys = [META_KEY, 'sb-'];
 
+  let restoredCount = 0;
   keys.forEach(key => {
+    if (!key || key.length > 128 || isForbiddenObjectKey(key)) return;
     if (skipKeys.some(sk => key.startsWith(sk))) return;
     const value = data[key];
     localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    restoredCount++;
   });
 
-  return keys.length;
+  return restoredCount;
 };
 
 /* ── Auto‑Backup ────────────────────────────────────────────────── */

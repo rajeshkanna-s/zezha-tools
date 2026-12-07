@@ -102,7 +102,11 @@ export const TypographySvgLayoutStudio: React.FC<{ preset?: TypographySvgLayoutP
   }, [minPx, maxPx, minVw, maxVw, basePx]);
 
   const optimizedSvg = useMemo(() => {
-    const clean = DOMPurify.sanitize(svgCode, { USE_PROFILES: { svg: true } });
+    const clean = DOMPurify.sanitize(svgCode, {
+      USE_PROFILES: { svg: true, svgFilters: true },
+      FORBID_TAGS: ['script', 'foreignObject', 'iframe', 'use'],
+      FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
+    });
     return clean.replace(/<!--[\s\S]*?-->/g, '').replace(/>\s+</g, '><').replace(/\s{2,}/g, ' ').trim();
   }, [svgCode]);
 

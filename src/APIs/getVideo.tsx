@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { isSafeHttpUrl } from "@/utils/security";
 import {
   Search, Download, Loader2, Sparkles, AlertCircle,
   ExternalLink, Play, X, ChevronDown, Clock, Info, Film,
@@ -61,15 +62,22 @@ const VideoSearchDownloader: React.FC = () => {
       setError("Please enter a keyword to search.");
       return;
     }
+    const apiKey = import.meta.env.VITE_PEXELS_API_KEY;
+    if (!apiKey) {
+      setError("Pexels API key is not configured. Set VITE_PEXELS_API_KEY in your environment variables.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
       const response = await fetch(
-        `https://api.pexels.com/videos/search?query=${q}&per_page=${videoCount}`,
+        `https://api.pexels.com/videos/search?query=${encodeURIComponent(q)}&per_page=${Math.min(80, Math.max(1, videoCount))}`,
         {
           headers: {
-            Authorization: "idntiRbiNdSOHh8rupUcWKK1RzcXNOaz68TK8BGyG9p1blOcz3XHXOF4",
+            Authorization: apiKey,
           },
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
         }
       );
       if (!response.ok) {
@@ -295,9 +303,9 @@ const VideoSearchDownloader: React.FC = () => {
                         </span>
                       </div>
                       <a
-                        href={video.user.url}
+                        href={isSafeHttpUrl(video.user.url) ? video.user.url : "#"}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="text-xs font-bold text-slate-700 hover:text-fuchsia-600 transition-colors truncate max-w-full inline-flex items-center gap-1"
                         title={`View ${video.user.name} on Pexels`}
                       >
@@ -546,9 +554,9 @@ const VideoSearchDownloader: React.FC = () => {
                 </div>
 
                 <a
-                  href={previewVideo.user.url}
+                  href={isSafeHttpUrl(previewVideo.user.url) ? previewVideo.user.url : "#"}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="px-3.5 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold border border-slate-200 transition-colors inline-flex items-center gap-1"
                 >
                   View Profile

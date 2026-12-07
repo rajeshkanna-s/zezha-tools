@@ -1,8 +1,5 @@
 import React, { useState, useCallback } from 'react';
 import { useDropzone } from 'react-dropzone';
-import mammoth from 'mammoth';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 import { Upload, Loader2, FileText, X, Shield } from 'lucide-react';
 
 export const WordToPdf: React.FC = () => {
@@ -30,12 +27,25 @@ export const WordToPdf: React.FC = () => {
   const convert = async () => {
     if (!file) return;
     setLoading(true);
+    let iframe: HTMLIFrameElement | null = null;
 
     try {
+      const [mammothMod, { default: DOMPurify }, { default: jsPDF }, { default: html2canvas }] = await Promise.all([
+        import('mammoth'),
+        import('dompurify'),
+        import('jspdf'),
+        import('html2canvas'),
+      ]);
       const buf = await file.arrayBuffer();
-      const result = await mammoth.convertToHtml({ arrayBuffer: buf });
+      const result = await mammothMod.default.convertToHtml({ arrayBuffer: buf });
+      const safeBody = DOMPurify.sanitize(result.value, {
+        FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'applet', 'base', 'meta', 'form'],
+        FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'srcdoc'],
+      });
 
-      const iframe = document.createElement('iframe');
+      iframe = document.createElement('iframe');
+      iframe.setAttribute('sandbox', 'allow-same-origin');
+      iframe.setAttribute('referrerpolicy', 'no-referrer');
       iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;height:0;border:none;visibility:hidden;';
       document.body.appendChild(iframe);
 
@@ -53,7 +63,7 @@ export const WordToPdf: React.FC = () => {
         td, th { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
         ul, ol { margin: 6px 0; padding-left: 24px; }
         img { max-width: 100%; height: auto; }
-      </style></head><body>${result.value}</body></html>`);
+      </style></head><body>${safeBody}</body></html>`);
       iframeDoc.close();
 
       await new Promise(resolve => setTimeout(resolve, 200));
@@ -65,7 +75,6 @@ export const WordToPdf: React.FC = () => {
         windowWidth: 794,
         windowHeight: iframeDoc.body.scrollHeight,
       });
-      document.body.removeChild(iframe);
 
       const imgData = canvas.toDataURL('image/jpeg', 0.95);
       const pdf = new jsPDF('p', 'mm', 'a4');
@@ -92,6 +101,7 @@ export const WordToPdf: React.FC = () => {
       console.error(err);
       alert('Error converting Word document. Only .docx files are supported.');
     } finally {
+      if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
       setLoading(false);
     }
   };

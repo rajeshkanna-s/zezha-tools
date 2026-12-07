@@ -1,9 +1,11 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import DOMPurify from 'dompurify';
 import JSZip from 'jszip';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { escapeHtml as safeEscapeHtml, isSafeHref } from '@/utils/security';
 import {
     FileText,
     Play,
@@ -304,12 +306,12 @@ Start writing your \\LaTeX\\ document here.
 const SYMBOLS = ['\\alpha', '\\beta', '\\gamma', '\\Delta', '\\theta', '\\lambda', '\\pi', '\\sigma', '\\sum', '\\prod', '\\int', '\\infty', '\\le', '\\ge', '\\approx', '\\neq', '\\in', '\\mathbb{R}', '\\times', '\\cdot'];
 
 function escapeHtml(s: string): string {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return safeEscapeHtml(s);
 }
 
 function renderKatexSafe(tex: string, displayMode: boolean, diagnostics: string[]): string {
     try {
-        return katex.renderToString(tex.trim(), { displayMode, throwOnError: false, strict: false });
+        return katex.renderToString(tex.trim(), { displayMode, throwOnError: false, strict: false, trust: false, maxExpand: 200 });
     } catch (e) {
         diagnostics.push(`Warning: Math expression issue near "${tex.slice(0, 32)}": ${e instanceof Error ? e.message : 'parse error'}`);
         return `<code class="px-1 bg-rose-50 text-rose-700 rounded">${escapeHtml(tex)}</code>`;
@@ -467,7 +469,10 @@ function compileLatexDocument(files: Record<string, string>, mainFile: string, e
             .replace(/\\textit\{([^}]+)\}/g, '<em>$1</em>')
             .replace(/\\texttt\{([^}]+)\}/g, '<code class="px-1 py-0.5 bg-slate-100 rounded text-[12px] font-mono">$1</code>')
             .replace(/\\underline\{([^}]+)\}/g, '<u>$1</u>')
-            .replace(/\\href\{([^}]+)\}\{([^}]+)\}/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline">$2</a>')
+            .replace(/\\href\{([^}]+)\}\{([^}]+)\}/g, (_m, rawUrl, label) => {
+                const href = isSafeHref(rawUrl) ? escapeHtml(rawUrl.trim()) : '#';
+                return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline">${label}</a>`;
+            })
             .replace(/\\cite\{([^}]+)\}/g, (_m, k) => citeIndex(k))
             .replace(/\\eqref\{([^}]+)\}/g, (_m, k) => `<span class="text-indigo-700">${labels[k] || '(1)'}</span>`)
             .replace(/\\ref\{([^}]+)\}/g, (_m, k) => `<span class="text-indigo-700">${labels[k] || '1'}</span>`)
@@ -548,13 +553,27 @@ function compileLatexDocument(files: Record<string, string>, mainFile: string, e
     // Restore math blocks
     body = body.replace(/@@MATH_(\d+)@@/g, (_m, idx) => mathPlaceholders[Number(idx)] || '');
 
-    // Wrap bare text paragraphs cleanly
-    const html = body
+    // Wrap bare text paragraphs cleanly and sanitize final HTML output against XSS
+    const rawHtml = body
         .split(/\n{2,}/)
         .map((chunk) => chunk.trim())
         .filter(Boolean)
         .map((chunk) => (chunk.startsWith('<') ? chunk : `<p class="font-serif text-[14.5px] leading-7 text-slate-800 mb-3">${chunk}</p>`))
         .join('\n');
+
+    const html = DOMPurify.sanitize(rawHtml, {
+        ADD_TAGS: [
+            'math', 'semantics', 'mrow', 'mi', 'mo', 'mn', 'msup', 'msub', 'msubsup',
+            'mfrac', 'msqrt', 'mroot', 'mtable', 'mtr', 'mtd', 'mtext', 'mspace', 'mover', 'munder', 'annotation',
+            'svg', 'line', 'circle', 'rect', 'path', 'g',
+        ],
+        ADD_ATTR: [
+            'target', 'rel', 'aria-hidden', 'xmlns', 'encoding', 'mathvariant', 'stretchy', 'fence', 'separator',
+            'viewBox', 'width', 'height', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'd', 'stroke', 'stroke-width', 'fill', 'style',
+        ],
+        FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'applet', 'foreignObject', 'form', 'input', 'textarea'],
+        FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'srcdoc'],
+    });
 
     const wordCount = src.replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}$%]/g, ' ').trim().split(/\s+/).filter(Boolean).length;
     const rawLog = [

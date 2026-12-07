@@ -187,7 +187,7 @@ export const InvitationCreator: React.FC = () => {
 
     const handleWhatsAppShare = () => {
         const text = `You're invited! 🎉\n\n${data.title}\n${data.eventName}\n📅 ${data.date} at ${data.time}\n📍 ${data.venue}, ${data.address}, ${data.city}\n\nHosted by ${data.hostNames}${data.rsvpPhone ? `\n📱 RSVP: ${data.rsvpPhone}` : ''}`;
-        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
     };
 
     const handleCopyDetails = () => {

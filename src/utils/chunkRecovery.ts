@@ -1,3 +1,5 @@
+import { isSafeSameOriginPath } from './security';
+
 const CHUNK_RELOAD_KEY = 'zezha-chunk-reload-ts';
 
 export function isChunkLoadError(err: unknown): boolean {
@@ -29,7 +31,7 @@ export async function recoverFromStaleChunk(targetPath?: string): Promise<boolea
     /* ignore cache cleanup errors */
   }
 
-  if (targetPath && window.location.pathname !== targetPath) {
+  if (targetPath && isSafeSameOriginPath(targetPath) && window.location.pathname !== targetPath) {
     window.location.assign(targetPath);
   } else {
     window.location.reload();

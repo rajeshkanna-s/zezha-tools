@@ -1,6 +1,5 @@
-import React, { useState, useRef } from 'react';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import React, { useState, useRef, useMemo } from 'react';
+import DOMPurify from 'dompurify';
 import { Loader2, Code2, Eye, EyeOff, Shield } from 'lucide-react';
 
 export const HtmlToPdf: React.FC = () => {
@@ -33,12 +32,27 @@ export const HtmlToPdf: React.FC = () => {
 </body>
 </html>`;
 
+    const sanitizeDocumentHtml = (raw: string) =>
+        DOMPurify.sanitize(raw, {
+            WHOLE_DOCUMENT: true,
+            ADD_TAGS: ['style'],
+            FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'applet', 'base', 'meta', 'form'],
+            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'srcdoc'],
+        });
+
     const convert = async () => {
-        const content = html.trim() || defaultHtml;
+        const content = sanitizeDocumentHtml(html.trim() || defaultHtml);
         setLoading(true);
+        let iframe: HTMLIFrameElement | null = null;
 
         try {
-            const iframe = document.createElement('iframe');
+            const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
+                import('jspdf'),
+                import('html2canvas'),
+            ]);
+            iframe = document.createElement('iframe');
+            iframe.setAttribute('sandbox', 'allow-same-origin');
+            iframe.setAttribute('referrerpolicy', 'no-referrer');
             iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;height:0;border:none;visibility:hidden;zoom:1;';
             document.body.appendChild(iframe);
 
@@ -58,7 +72,6 @@ export const HtmlToPdf: React.FC = () => {
                 windowWidth: 794,
                 windowHeight: iframeDoc.body.scrollHeight,
             });
-            document.body.removeChild(iframe);
 
             const imgData = canvas.toDataURL('image/jpeg', 0.95);
             const pdf = new jsPDF('p', 'mm', 'a4');
@@ -85,11 +98,12 @@ export const HtmlToPdf: React.FC = () => {
             console.error(err);
             alert('Error converting HTML to PDF');
         } finally {
+            if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
             setLoading(false);
         }
     };
 
-    const previewHtml = html.trim() || defaultHtml;
+    const previewHtml = useMemo(() => sanitizeDocumentHtml(html.trim() || defaultHtml), [html]);
 
     return (
         <div className="max-w-4xl mx-auto px-4 pb-12">
@@ -139,7 +153,8 @@ export const HtmlToPdf: React.FC = () => {
                         srcDoc={previewHtml}
                         className="w-full border-none bg-white"
                         style={{ height: '400px' }}
-                        sandbox="allow-same-origin"
+                        sandbox=""
+                        referrerPolicy="no-referrer"
                         title="HTML Preview"
                     />
                 </div>

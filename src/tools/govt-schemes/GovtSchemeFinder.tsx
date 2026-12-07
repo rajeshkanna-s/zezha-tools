@@ -980,34 +980,41 @@ export const GovtSchemeFinder: React.FC = () => {
             <p className="text-xs text-slate-400 mb-3">Save a professionally formatted PDF with all your eligible schemes.</p>
             <button
               onClick={() => {
-                const dateStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+                const esc = (v: unknown) =>
+                  String(v ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+                const dateStr = esc(new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }));
                 const schemesHtml = matchedSchemes.map((s, idx) => `
                   <div style="page-break-inside:avoid;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin-bottom:16px;border-left:4px solid #f59e0b;">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
-                      <h3 style="font-size:14px;font-weight:700;color:#1e293b;margin:0;">${idx + 1}. ${s.name}</h3>
-                      <span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;">${s.tag}</span>
+                      <h3 style="font-size:14px;font-weight:700;color:#1e293b;margin:0;">${idx + 1}. ${esc(s.name)}</h3>
+                      <span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;">${esc(s.tag)}</span>
                     </div>
-                    <p style="font-size:11px;color:#64748b;margin:0 0 6px 0;">${s.tagline}</p>
+                    <p style="font-size:11px;color:#64748b;margin:0 0 6px 0;">${esc(s.tagline)}</p>
                     <div style="display:flex;gap:12px;font-size:10px;color:#64748b;margin-bottom:10px;">
-                      <span><strong>Ministry:</strong> ${s.ministry}</span>
-                      <span><strong>Status:</strong> ${s.currentStatus}</span>
-                      ${s.amount > 0 ? `<span><strong>Benefit:</strong> ₹${s.amount.toLocaleString('en-IN')}</span>` : ''}
+                      <span><strong>Ministry:</strong> ${esc(s.ministry)}</span>
+                      <span><strong>Status:</strong> ${esc(s.currentStatus)}</span>
+                      ${s.amount > 0 ? `<span><strong>Benefit:</strong> ₹${esc(s.amount.toLocaleString('en-IN'))}</span>` : ''}
                     </div>
                     <div style="margin-bottom:10px;">
                       <h4 style="font-size:11px;font-weight:700;color:#1e293b;margin:0 0 4px 0;">About</h4>
-                      <p style="font-size:11px;color:#475569;margin:0;line-height:1.5;">${s.about}</p>
+                      <p style="font-size:11px;color:#475569;margin:0;line-height:1.5;">${esc(s.about)}</p>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                       <div>
                         <h4 style="font-size:11px;font-weight:700;color:#059669;margin:0 0 4px 0;">✅ Key Benefits</h4>
                         <ul style="font-size:10px;color:#475569;margin:0;padding-left:14px;line-height:1.6;">
-                          ${s.keyBenefits.map(b => `<li>${b}</li>`).join('')}
+                          ${s.keyBenefits.map(b => `<li>${esc(b)}</li>`).join('')}
                         </ul>
                       </div>
                       <div>
                         <h4 style="font-size:11px;font-weight:700;color:#d97706;margin:0 0 4px 0;">📋 Eligibility</h4>
                         <ul style="font-size:10px;color:#475569;margin:0;padding-left:14px;line-height:1.6;">
-                          ${s.eligibility.map(e => `<li>${e}</li>`).join('')}
+                          ${s.eligibility.map(e => `<li>${esc(e)}</li>`).join('')}
                         </ul>
                       </div>
                     </div>
@@ -1015,23 +1022,23 @@ export const GovtSchemeFinder: React.FC = () => {
                       <div>
                         <h4 style="font-size:11px;font-weight:700;color:#2563eb;margin:0 0 4px 0;">📄 Documents Required</h4>
                         <ul style="font-size:10px;color:#475569;margin:0;padding-left:14px;line-height:1.6;">
-                          ${s.documentsRequired.map(d => `<li>${d}</li>`).join('')}
+                          ${s.documentsRequired.map(d => `<li>${esc(d)}</li>`).join('')}
                         </ul>
                       </div>
                       <div>
                         <h4 style="font-size:11px;font-weight:700;color:#7c3aed;margin:0 0 4px 0;">🚀 How to Apply</h4>
                         <ol style="font-size:10px;color:#475569;margin:0;padding-left:14px;line-height:1.6;">
-                          ${s.howToApply.map(st => `<li>${st}</li>`).join('')}
+                          ${s.howToApply.map(st => `<li>${esc(st)}</li>`).join('')}
                         </ol>
                       </div>
                     </div>
                     <div style="margin-top:8px;font-size:10px;color:#64748b;">
-                      <strong>Website:</strong> ${s.officialWebsite} &nbsp;|&nbsp; <strong>Helpline:</strong> ${s.helpline}
+                      <strong>Website:</strong> ${esc(s.officialWebsite)} &nbsp;|&nbsp; <strong>Helpline:</strong> ${esc(s.helpline)}
                     </div>
                   </div>
                 `).join('');
 
-                const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Scheme Report - ReportsIQ</title>
+                const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Scheme Report - Zezha Tools</title>
                 <style>
                   * { box-sizing: border-box; margin: 0; padding: 0; }
                   body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1e293b; padding: 30px; max-width: 800px; margin: 0 auto; }
@@ -1041,14 +1048,12 @@ export const GovtSchemeFinder: React.FC = () => {
                     @page { margin: 15mm 10mm; size: A4; }
                   }
                 </style></head><body>
-                <div class="no-print" style="text-align:center;margin-bottom:20px;">
-                  <button onclick="window.print()" style="padding:10px 30px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:white;border:none;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;">
-                    📥 Save as PDF (Ctrl+P)
-                  </button>
+                <div class="no-print" style="text-align:center;margin-bottom:20px;font-size:12px;color:#64748b;">
+                  Press <strong>Ctrl+P / Cmd+P</strong> to save this report as PDF.
                 </div>
                 <div style="text-align:center;margin-bottom:24px;padding-bottom:20px;border-bottom:3px solid #f59e0b;">
                   <h1 style="font-size:22px;font-weight:800;color:#1e293b;margin-bottom:4px;">🇮🇳 Government Scheme Eligibility Report</h1>
-                  <p style="font-size:12px;color:#64748b;">Generated by <strong>ReportsIQ</strong> (reportsiq.in) &nbsp;|&nbsp; ${dateStr}</p>
+                  <p style="font-size:12px;color:#64748b;">Generated by <strong>Zezha Tools</strong> (zezhatools.com) &nbsp;|&nbsp; ${dateStr}</p>
                 </div>
                 <div style="display:flex;gap:16px;margin-bottom:24px;">
                   <div style="flex:1;background:#ecfdf5;border-radius:10px;padding:14px;text-align:center;">
@@ -1056,19 +1061,24 @@ export const GovtSchemeFinder: React.FC = () => {
                     <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:1px;">Eligible Schemes</div>
                   </div>
                   <div style="flex:1;background:#fffbeb;border-radius:10px;padding:14px;text-align:center;">
-                    <div style="font-size:24px;font-weight:800;color:#d97706;">${fmtAmount(totalBenefit)}</div>
+                    <div style="font-size:24px;font-weight:800;color:#d97706;">${esc(fmtAmount(totalBenefit))}</div>
                     <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:1px;">Total Benefit</div>
                   </div>
                 </div>
                 ${schemesHtml}
                 <div style="text-align:center;margin-top:24px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:10px;color:#94a3b8;">
                   <p><strong>Disclaimer:</strong> Data sourced from government portals. Always verify eligibility on official websites before applying.</p>
-                  <p style="margin-top:4px;">Powered by ReportsIQ — reportsiq.in</p>
+                  <p style="margin-top:4px;">Powered by Zezha Tools — zezhatools.com</p>
                 </div>
                 </body></html>`;
 
-                const w = window.open('', '_blank');
-                if (w) { w.document.write(html); w.document.close(); }
+                const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+                const blobUrl = URL.createObjectURL(blob);
+                const w = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+                if (w) {
+                  setTimeout(() => { try { w.print(); } catch {} }, 400);
+                }
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
               }}
               className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-red-500 to-rose-600 text-white text-xs font-bold flex items-center gap-2 mx-auto hover:shadow-lg hover:-translate-y-0.5 transition-all"
             >

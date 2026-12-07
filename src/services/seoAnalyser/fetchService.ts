@@ -1,27 +1,37 @@
 // CORS proxy fetching + HTML parsing for SEO Analyser
+import { isSafePublicUrl } from '@/utils/security';
 
 export async function fetchSiteHTML(url: string): Promise<{ html: string; headers: Record<string, string> }> {
+  const safeUrl = normalizeUrl(url);
+  if (!isSafePublicUrl(safeUrl)) {
+    throw new Error('Blocked unsafe URL: only public http(s) websites can be analyzed.');
+  }
+
   const proxies = [
-    { url: `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, type: 'json' as const },
-    { url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`, type: 'text' as const },
+    { url: `https://api.allorigins.win/get?url=${encodeURIComponent(safeUrl)}`, type: 'json' as const },
+    { url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(safeUrl)}`, type: 'text' as const },
   ];
 
   for (const proxy of proxies) {
     try {
-      const res = await fetch(proxy.url, { signal: AbortSignal.timeout(15000) });
+      const res = await fetch(proxy.url, {
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(15000),
+      });
       if (!res.ok) continue;
 
       if (proxy.type === 'json') {
         const data = await res.json();
-        if (data.contents) {
+        if (typeof data.contents === 'string' && data.contents.length > 0) {
           return {
-            html: data.contents,
+            html: data.contents.slice(0, 2 * 1024 * 1024),
             headers: data.status?.response_headers || {},
           };
         }
       } else {
         const text = await res.text();
-        if (text) return { html: text, headers: {} };
+        if (text) return { html: text.slice(0, 2 * 1024 * 1024), headers: {} };
       }
     } catch {
       continue;
@@ -36,8 +46,12 @@ export function parseHTML(html: string): Document {
 
 export function normalizeUrl(input: string): string {
   let url = input.trim();
-  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+  if (!/^https?:\/\//i.test(url)) {
     url = 'https://' + url;
   }
-  return new URL(url).href;
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Only http:// and https:// URLs are supported.');
+  }
+  return parsed.href;
 }

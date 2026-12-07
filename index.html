@@ -53,14 +53,17 @@
       })();
     </script>
 
-    <!-- Legacy URL Redirect: automatically redirects old ?tool=...&section=... query params to clean modern URLs -->
+    <!-- Legacy URL Redirect: strictly validates slugs to prevent open-redirect attacks -->
     <script>
       (function() {
         try {
           if (!window.location.search) return;
           var p = new URLSearchParams(window.location.search);
-          var tool = p.get('tool');
-          var section = p.get('section');
+          var rawTool = p.get('tool');
+          var rawSection = p.get('section');
+          var slugRe = /^[a-z0-9-]+$/i;
+          var tool = rawTool && slugRe.test(rawTool) ? rawTool : null;
+          var section = rawSection && slugRe.test(rawSection) ? rawSection : null;
           if (tool || (section && section !== 'home')) {
             var standalone = ['home', 'recent', 'govt-scheme-finder', 'invitation-creator', 'event-page-creator', 'logo-creator', 'create-invoice', 'products', 'life-decision-simulator', 'career-tools', 'contact', 'privacy', 'settings'];
             var target = null;
@@ -75,7 +78,7 @@
             } else if (section && section !== 'home') {
               target = '/' + section;
             }
-            if (target && (window.location.pathname === '/' || window.location.pathname === '')) {
+            if (target && /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)?$/i.test(target) && (window.location.pathname === '/' || window.location.pathname === '')) {
               window.location.replace(target);
             }
           }

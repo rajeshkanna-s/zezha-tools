@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { Layers, Copy, Download, ArrowRightLeft } from 'lucide-react';
 import { LineNumberedTextarea } from './LineNumberedTextarea';
+import { isForbiddenObjectKey } from '@/utils/security';
 
 type Separator = '.' | '_' | '__' | string;
 
@@ -47,13 +48,14 @@ function flattenJSON(obj: unknown, prefix: string, sep: Separator, result: Recor
 }
 
 function unflattenJSON(flat: Record<string, unknown>, sep: string): unknown {
-    const result: Record<string, unknown> = {};
+    const result: Record<string, unknown> = Object.create(null);
 
     for (const [key, value] of Object.entries(flat)) {
         // Split by separator and array indices
         const parts: (string | number)[] = [];
         // Replace array indices [n] first
         const segments = key.replace(/\[(\d+)\]/g, `${sep}$1`).split(sep).filter(Boolean);
+        if (segments.length === 0 || segments.some((seg) => isForbiddenObjectKey(seg))) continue;
         for (const seg of segments) {
             if (/^\d+$/.test(seg)) {
                 parts.push(Number(seg));
@@ -67,15 +69,18 @@ function unflattenJSON(flat: Record<string, unknown>, sep: string): unknown {
             const part = parts[i];
             const nextPart = parts[i + 1];
             const keyStr = String(part);
+            if (isForbiddenObjectKey(keyStr)) break;
 
-            if (current[keyStr] === undefined) {
-                current[keyStr] = typeof nextPart === 'number' ? [] : {};
+            if (!Object.prototype.hasOwnProperty.call(current, keyStr) || current[keyStr] === undefined) {
+                current[keyStr] = typeof nextPart === 'number' ? [] : Object.create(null);
             }
             current = current[keyStr] as Record<string, unknown>;
         }
 
         const lastPart = String(parts[parts.length - 1]);
-        current[lastPart] = value;
+        if (!isForbiddenObjectKey(lastPart)) {
+            current[lastPart] = value;
+        }
     }
 
     return result;
